@@ -258,7 +258,7 @@ let busy=0;async function load(fl){if(busy)return;const F=order([...fl].filter(f
    for(const i of g.items)S.items.push({...i,box:id,p:old.get(i.key)||0});for(const f of g.files)home.set(f,id)}
   let last=null;for(const e of ev){if(home.has(e.f))last=home.get(e.f);else if(e.bx.length)last=e.bx[e.bx.length-1].id;e.box=home.get(e.f)||last}}
  for(const[e,w,t,pic]of notes){const id=e.f+'|'+Date.now()+'|'+S.un.length;S.un.push({id,f:e.f,why:w,tip:t,box:sort||!home.has(e.f)?null:e.box});if(pic)shots.set(id,pic)}
- FM.clear();sel=null;if(!sort){const v=S.boxes.map(b=>[b,verdict(b)[0]]),b=v.find(x=>x[1]=='bad')||v.find(x=>x[1]=='warn')||v.find(x=>x[1]=='ok'||x[1]=='shift');S.cur=b?b[0].id:null}
+ FM.clear();sel=null;if(!sort){const v=S.boxes.map(b=>[b,verdict(b)[0]]),b=v.find(x=>x[1]=='bad')||v.find(x=>x[1]=='warn')||v.find(x=>x[1]=='mute')||v.find(x=>x[1]!='none')||v[0];S.cur=b?b[0].id:null}
  const bad=sort?S.pool.filter(i=>place(i)[0]!='ok').length:S.boxes.filter(b=>verdict(b)[0]=='bad').length,nu=S.un.length,nl=S.boxes.filter(b=>b.unk).length,nq=sort?0:S.items.filter(unsure).length;$('bar').hidden=true;busy=0;
  say(`Готово, фото: ${F.length}`+(dup?` (повторных: ${dup})`:'')+`. Прочитано коробов: ${nb.size}, сыров: ${ni.size}. `+(sort?`Упаковок требуют внимания: ${bad}.`:`Коробов с ошибками: ${bad}.`)+(nl?` Без прочитанной этикетки: ${nl}.`:'')+(nu?` Непрочитанных мест: ${nu}.`:'')+(nq?` Сомнений в партии: ${nq}.`:''),bad||nu||nq||nl?'bad':'');draw()}
 $('ph').onchange=e=>{const f=[...e.target.files];e.target.value='';load(f)};const dz=$('drop');for(const v of['dragover','drop','dragleave'])dz.addEventListener(v,e=>{e.preventDefault();dz.classList.toggle('on',v=='dragover');if(v=='drop')load(e.dataTransfer.files)});
