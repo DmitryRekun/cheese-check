@@ -2,7 +2,7 @@
 // ev: фото по порядку {f, s: номер выгрузки, bx: [этикетки], it: [сыры], bad: нечитаемых кодов, none: фото не прочитано}
 const Grouping = (() => {
   const body = g => g.slice(1, 13), top = a => { const c = {}; a.forEach(x => { if (x) c[x] = (c[x] || 0) + 1; }); return Object.keys(c).sort((x, y) => c[y] - c[x])[0] || ''; };
-  function plan(ev, fit, qty = 10) {
+  function plan(ev, fit, qty = 10, pin = () => '') { // pin: короб, который человек уже указал для этих сыров
     const G = [], seen = new Map(), labels = new Map(); let g = null, L = [], pend = '', s = null, ph = 0;
     const open = () => { const n = {items: [], n: 0, before: L, after: [], pend, gap: false, s, files: []}; if (g && g.s === s) g.after = g.after.concat(L); G.push(g = n); L = []; pend = ''; return n; };
     const close = () => { if (g && g.s === s && !g.done) { g.after = g.after.concat(L); } };
@@ -50,10 +50,11 @@ const Grouping = (() => {
       const step = (a, rel) => { const p = [...new Set(a.map(l => l.ph))].sort((m, n) => rel == 'b' ? n - m : m - n), u = new Set(); for (const l of rel == 'b' ? [...a].reverse() : a) if (!u.has(l.id)) { u.add(l.id); rate(l.id, rel, p.indexOf(l.ph)); } };
       step(x.before, 'b'); step(x.after, 'a');
     }
+    for (const x of G) { const id = pin(x.items); if (id) { x.label = id; x.how = 'выбрано вручную'; x.pin = 1; if (labels.has(id)) labels.get(id).n += x.items.length; } }
     P.sort((a, b) => b.v - a.v);
     for (const p of P) { if (p.x.label) continue; const l = labels.get(p.id); if (l.n && !(p.log && l.log && l.n + p.x.items.length <= qty)) continue; p.x.label = p.id; p.x.how = p.rel == 'a' ? 'этикетка после сыров' : 'этикетка перед сырами'; l.n += p.x.items.length; l.log = p.log; }
     // Без лога рядом осталась ещё одна подходящая этикетка, и её сыров нет: выбор надо подтвердить глазами
-    for (const x of G) if (x.label) { const c = P.filter(p => p.x === x), me = c.find(p => p.id == x.label); if (me && !me.log) { const o = c.find(p => p.id != x.label && !p.k && !p.edge && !labels.get(p.id).n); if (o) x.alt = o.id; } }
+    for (const x of G) if (x.label && !x.pin) { const c = P.filter(p => p.x === x), me = c.find(p => p.id == x.label); if (me && !me.log) { const o = c.find(p => p.id != x.label && !p.k && !p.edge && !labels.get(p.id).n); if (o) x.alt = o.id; } }
     // Осталось без пары: короб перед сырами, если между ними не было нечитаемого фото. Несовпадение покажет проверка.
     for (const x of G) if (!x.label && !x.pend && x.before.length) { const id = x.before[x.before.length - 1].id; if (!labels.get(id).n) { x.label = id; x.how = 'этикетка перед сырами'; labels.get(id).n += x.items.length; } }
     return {groups: G, labels: [...labels.values()].map(l => l.b)};
