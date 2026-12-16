@@ -20,3 +20,6 @@ header{background:var(--top);padding:24px 0}#mode{border:0;padding:0;margin:0 0 
 @media(max-width:600px){#pool td:first-child{font-size:13px}#pool td{padding-inline:5px}}
 .sn{font-family:"JetBrains Mono",Consolas,monospace;font-size:.95em}
 #lg{position:absolute;opacity:0;width:1px;height:1px}#lg:focus-visible+label{outline:3px solid #2a6fdb}
+:root{--warn:light-dark(#8a4a00,#ffb866)}.warn{color:var(--warn)}
+#slots .q{background:var(--bg);border:2px dashed var(--warn);color:var(--warn)}
+#uns{border-top:6px solid var(--warn)}#ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:16px}#ul li{display:flex;gap:14px;background:var(--soft);border-radius:8px;padding:12px}#ul img{width:130px;height:130px;object-fit:cover;border-radius:6px;flex:none}#ul p{margin:4px 0 8px;overflow-wrap:anywhere;font-size:15px}
