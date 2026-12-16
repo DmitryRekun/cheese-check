@@ -31,3 +31,6 @@ td small{display:block;font-size:13px}#one:has(#chk:empty) h3{display:none}
 @media(max-width:600px){#list th,#list td{padding-inline:5px}#list th{font-size:13px}#list td{overflow-wrap:anywhere}}
 h1{margin-bottom:4px}#ver{margin:0 0 14px;font-size:14px}
 :root{--shift:light-dark(#1f4f8f,#9cc4ff)}.shift{color:var(--shift)}
+code{font-family:"JetBrains Mono",Consolas,monospace;font-size:.92em;overflow-wrap:anywhere}.dm{font-size:15px}
+#cw{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:8px}#cw th{position:sticky;top:0;background:var(--bg)}#cw td:nth-child(2){white-space:nowrap}#ct .bx{background:var(--soft);font-weight:500}
+@media(max-width:600px){#cw table{font-size:13px}#cw th,#cw td{padding:8px 5px}}
