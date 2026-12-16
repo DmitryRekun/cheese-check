@@ -5,6 +5,7 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700&display=swap">
 </head><body>
 <header><div class="w"><h1>Сверка коробов и сыров</h1>
 <fieldset id="mode"><legend>Что сделать с фотографиями</legend>
@@ -19,7 +20,8 @@
 <section id="list"><div class="w"><h2>Все короба</h2><p id="sum"></p><label class="row" style="min-height:44px"><input type="checkbox" id="only" style="width:22px;height:22px">Показать только проблемные</label>
 <table><thead><tr><th>Место</th><th>Партия</th><th>Упаковок</th><th>Результат</th></tr></thead><tbody id="tb"></tbody></table><p id="gap" style="margin-top:12px"></p><p id="bads" class="bad"></p>
 <div class="row"><button class="k" id="copy">Скачать отчёт для Excel</button><button id="clr">Очистить всё</button></div><p id="cm" role="status" class="mute" style="margin-top:8px"></p></div></section>
-<section><div class="w"><h2>Список вложений от изготовителя</h2><p style="max-width:68ch">В коде сыра нет партии и номера места. Точно сказать «эта упаковка из этого короба» можно только по списку вложений (данным агрегации). Вставьте его, по одной упаковке в строке: партия; место; код сыра.</p>
+<section><div class="w"><h2>Список вложений от изготовителя</h2><p style="max-width:68ch">В коде сыра нет партии и номера места. Точно сказать «эта упаковка из этого короба» можно только по списку вложений (данным агрегации). Загрузите лог линии этой партии (файл .log) или вставьте список: партия; место; код сыра, по одной упаковке в строке.</p>
+<div class="row" style="margin-bottom:12px"><input type="file" id="lg" accept=".log,.txt" multiple><label class="btn" for="lg">Загрузить лог линии</label></div>
 <textarea id="ref" rows="4" aria-label="Список вложений" placeholder="276;2;010460000000000121Abc12XyZ"></textarea><div class="row" style="margin-top:10px"><button id="rb">Применить список</button><span id="rm" role="status"></span></div>
 <p class="mute" style="margin-top:20px;max-width:68ch">Фотографии обрабатываются на вашем устройстве и никуда не отправляются. Результаты хранятся только в этом браузере, поэтому в конце смены скачайте отчёт.</p></div></section>
 <script src="app.js"></script></body></html>

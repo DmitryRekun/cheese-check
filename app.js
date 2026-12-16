@@ -14,19 +14,20 @@ function parse(raw){let t=raw.trim().replace(/^\](d2|C1|Q3)/,'').replace(/[\s␝
  if(r['10']&&r['37'])return{box:{id:[r['01'],nz(r['10']),nz(r['21'])].join('|'),g:r['01'],batch:nz(r['10']),made:r['11']||'',qty:+r['37'],sn:nz(r['21'])}};
  return{item:{key:r['01']+r['21'],g:r['01'],s:r['21'],p:0}}}
 let S,H=[],sel=null;const pics=new Map();
-const blank=()=>({boxes:[],items:[],cur:null,ref:{},refN:0,pairs:{},bad:[],pool:[]});
-try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}S=S||blank();
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},snap=()=>{H.push(JSON.stringify(S));if(H.length>50)H.shift()};
+const blank=()=>({boxes:[],items:[],cur:null,ref:{},refN:0,pairs:{},bad:[],pool:[],ann:[],logs:[]});
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}S=Object.assign(blank(),S||{});
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){$('cm').textContent='Память браузера заполнена: после обновления страницы последние данные пропадут. Скачайте отчёт.'}},snap=()=>{H.push(JSON.stringify(S));if(H.length>50)H.shift()};
 const body=g=>g.slice(1,13),same=(b,g)=>body(b.g)==body(g)||S.pairs[b.g+'|'+g],nm=b=>`место ${b.sn}, партия ${b.batch}`,dt=d=>d?`${d.slice(4)}.${d.slice(2,4)}.${d.slice(0,2)}`:'';
 const boxOf=id=>S.boxes.find(b=>b.id==id),inBox=id=>S.items.filter(i=>i.box==id);
 function issues(it){const b=boxOf(it.box),o=[];if(!same(b,it.g)){const c=S.boxes.filter(x=>same(x,it.g));o.push('Другой товар'+(c.length?'. Подходит: '+c.slice(0,3).map(nm).join('; '):''))}
- const d=S.items.find(x=>x.key==it.key);if(d!==it)o.push('Этот код уже есть в другом коробе: '+nm(boxOf(d.box)));
+ const d=S.items.find(x=>x.key==it.key);if(d!==it&&!inRef(it,b))o.push('Этот код уже есть в другом коробе: '+nm(boxOf(d.box)));
  if(it.p==2)o.push('На упаковке другая партия');else if(!it.p&&it.rd&&it.rd.b&&it.rd.b!=b.batch)o.push(`На упаковке прочитана партия ${it.rd.b}, у короба ${b.batch}`);
  if(S.refN){const r=S.ref[it.key];if(!r)o.push('Нет в списке изготовителя');else if(r!=b.batch+'|'+b.sn){const[x,y]=r.split('|');o.push(`По списку её короб: место ${y}, партия ${x}`)}}return o}
 const iso=d=>d?d.slice(6)+d.slice(3,5)+d.slice(0,2):'';
-function pOk(it){if(it.p)return it.p==1;const b=boxOf(it.box),r=it.rd;return!!(r&&r.b&&r.b==b.batch&&(!b.made||!r.pk||iso(r.pk)==b.made))}
+const inRef=(it,b)=>S.ref[it.key]==b.batch+'|'+b.sn;
+function pOk(it){const b=boxOf(it.box),r=it.rd;if(it.p)return it.p==1;if(inRef(it,b))return true;return!!(r&&r.b&&r.b==b.batch&&(!b.made||!r.pk||iso(r.pk)==b.made))}
 const rdTxt=r=>r?[r.b&&'партия '+r.b,r.pk&&'упакован '+r.pk,r.ex&&'годен до '+r.ex].filter(Boolean).join(', '):'';
-function verdict(b){const a=inBox(b.id),e=a.filter(i=>issues(i).length).length;if(e)return['bad','Ошибок: '+e];if(a.length>b.qty)return['bad','Лишних: '+(a.length-b.qty)];if(a.length<b.qty)return['mute','Не хватает: '+(b.qty-a.length)];const u=a.filter(i=>!pOk(i)).length;if(u)return['mute','Сверить партию: '+u];return['ok',S.refN?'Сходится со списком':'Товар, партия и число сходятся']}
+function verdict(b){const a=inBox(b.id);if(S.ann.includes(b.batch+'|'+b.sn))return['bad','Короб аннулирован на линии'];const e=a.filter(i=>issues(i).length).length;if(e)return['bad','Ошибок: '+e];if(a.length>b.qty)return['bad','Лишних: '+(a.length-b.qty)];if(a.length<b.qty)return['mute','Не хватает: '+(b.qty-a.length)];const u=a.filter(i=>!pOk(i)).length;if(u)return['mute','Сверить партию: '+u];return['ok',S.refN?'Сходится со списком':'Товар, партия и число сходятся']}
 function beep(ok){try{beep.c=beep.c||new AudioContext();const o=beep.c.createOscillator(),g=beep.c.createGain();g.gain.value=.12;o.frequency.value=ok?900:220;o.connect(g).connect(beep.c.destination);o.start();o.stop(beep.c.currentTime+(ok?.08:.45))}catch(e){}}
 function say(t,c){$('msg').textContent=t;$('msg').className=c||''}
 function add(raw,rd){const r=parse(raw);if(r.err)return[0,r.err];
@@ -43,13 +44,13 @@ function place(i){const r=S.ref[i.key];if(r){const[x,y]=r.split('|');return['ok'
  if(i.rd.pk&&!c.some(b=>!b.made||b.made==iso(i.rd.pk)))return['mute',`Партия ${i.rd.b}, но дата другая: сверьте`];
  return['ok',`Партия ${i.rd.b}: `+(c.length==1?'место ':'любое из мест ')+c.map(b=>b.sn).sort((a,b)=>a-b).slice(0,12).join(', ')+(c.length>12?' и далее':'')]}
 function drawPool(){$('pool').hidden=!S.pool.length;$('one').hidden=S.pool.length>0&&!(S.cur&&inBox(S.cur).length);const P=S.pool.map(i=>[i,place(i)]),n=P.filter(x=>x[1][0]=='ok').length;$('pn').textContent=`Упаковок: ${P.length}. Место найдено: ${n}. Требуют внимания: ${P.length-n}.`;
- const o={bad:0,mute:1,ok:2};$('pt').innerHTML=P.sort((a,b)=>o[a[1][0]]-o[b[1][0]]||a[1][1].localeCompare(b[1][1],'ru',{numeric:true})).map(([i,v])=>`<tr><td><b>${esc(i.s)}</b></td><td>${esc(rdTxt(i.rd)||'нет данных')}</td><td class="${v[0]}">${esc(v[1])}</td></tr>`).join('')}
+ const o={bad:0,mute:1,ok:2};$('pt').innerHTML=P.sort((a,b)=>o[a[1][0]]-o[b[1][0]]||a[1][1].localeCompare(b[1][1],'ru',{numeric:true})).map(([i,v])=>`<tr><td><b class="sn">${esc(i.s)}</b></td><td>${esc(rdTxt(i.rd)||'нет данных')}</td><td class="${v[0]}">${esc(v[1])}</td></tr>`).join('')}
 function draw(){const b=boxOf(S.cur);$('allp').hidden=!b||!inBox(b.id).length;
  if(!b){$('bt').textContent='Короб не выбран';$('look').textContent=S.boxes.length?'Выберите короб в таблице ниже.':'Загрузите фотографии коробов и сыров, результат появится здесь.';$('slots').innerHTML='';$('det').innerHTML=''}
  else{const a=inBox(b.id),v=verdict(b);$('bt').textContent=`Короб, место ${b.sn}: ${a.length} из ${b.qty}`;
- $('look').innerHTML=`<b class="${v[0]}">${esc(v[1])}.</b> На упаковках должно быть: партия <b>${esc(b.batch)}</b>${b.made?`, дата <b>${esc(dt(b.made))}</b>`:''}.`;
- $('slots').innerHTML=a.map(i=>{const e=issues(i);return`<button data-k="${esc(i.key)}" class="${e.length?'e':''} ${sel==i.key?'sel':''}"><b>${esc(i.s)}</b><small>${e.length?'Ошибка':pOk(i)?'Партия совпала':'Сверьте партию'}</small></button>`}).join('')+Array.from({length:Math.min(60,Math.max(0,b.qty-a.length))},(_,n)=>`<div>${a.length+n+1}</div>`).join('');
- const i=a.find(x=>x.key==sel);$('det').innerHTML=i?`<p><b>Упаковка ${esc(i.s)}</b></p><p class="bad">${esc(issues(i).join('. '))}</p><p>${i.rd?'Прочитано на упаковке: '+esc(rdTxt(i.rd)||'ничего не разобрать')+'.':'Партия на фото не прочитана, сверьте глазами.'}</p>${pics.has(i.key)?`<img src="${pics.get(i.key)}" alt="Печать на упаковке" style="max-width:100%;width:280px;border-radius:6px;display:block;margin-bottom:12px">`:''}<div class="row"><button data-a="1">Партия совпала</button><button data-a="2">Другая партия</button>${same(b,i.g)?'':'<button data-a="pair">Это тот же товар</button>'}<button data-a="del">Убрать</button></div>`:''}
+ $('look').innerHTML=`<b class="${v[0]}">${esc(v[1])}.</b> На упаковках должно быть: партия <b>${esc(b.batch)}</b>${b.made?`, дата <b>${esc(dt(b.made))}</b>`:''}.`+(()=>{if(!S.refN)return'';const w=b.batch+'|'+b.sn,h=new Set(a.map(i=>i.key)),m=Object.keys(S.ref).filter(k=>S.ref[k]==w&&!h.has(k));return m.length?`<br>По списку здесь ещё должны быть: ${m.map(k=>`<b class="sn">${esc(k.slice(14))}</b>`).join(', ')}.`:''})();
+ $('slots').innerHTML=a.map(i=>{const e=issues(i);return`<button data-k="${esc(i.key)}" class="${e.length?'e':''} ${sel==i.key?'sel':''}"><b class="sn">${esc(i.s)}</b><small>${e.length?'Ошибка':pOk(i)?'Партия совпала':'Сверьте партию'}</small></button>`}).join('')+Array.from({length:Math.min(60,Math.max(0,b.qty-a.length))},(_,n)=>`<div>${a.length+n+1}</div>`).join('');
+ const i=a.find(x=>x.key==sel);$('det').innerHTML=i?`<p><b>Упаковка <span class="sn">${esc(i.s)}</span></b></p><p class="bad">${esc(issues(i).join('. '))}</p><p>${i.rd?'Прочитано на упаковке: '+esc(rdTxt(i.rd)||'ничего не разобрать')+'.':'Партия на фото не прочитана, сверьте глазами.'}</p>${pics.has(i.key)?`<img src="${pics.get(i.key)}" alt="Печать на упаковке" style="max-width:100%;width:280px;border-radius:6px;display:block;margin-bottom:12px">`:''}<div class="row"><button data-a="1">Партия совпала</button><button data-a="2">Другая партия</button>${same(b,i.g)?'':'<button data-a="pair">Это тот же товар</button>'}<button data-a="del">Убрать</button></div>`:''}
  const vs=S.boxes.map(x=>[x,verdict(x)]),nb=vs.filter(x=>x[1][0]=='bad').length,ok=vs.filter(x=>x[1][0]=='ok').length;
  $('sum').textContent=`Коробов: ${vs.length}. Сходятся: ${ok}. С ошибками: ${nb}. Не закончены: ${vs.length-ok-nb}.`;
  drawPool();
@@ -57,7 +58,7 @@ function draw(){const b=boxOf(S.cur);$('allp').hidden=!b||!inBox(b.id).length;
  const gr={};S.boxes.forEach(x=>{if(/^\d+$/.test(x.sn))(gr[x.g+'|'+x.batch]=gr[x.g+'|'+x.batch]||[]).push(+x.sn)});
  $('gap').textContent=Object.entries(gr).map(([k,n])=>{const lo=Math.min(...n),hi=Math.max(...n),m=[];for(let q=lo;q<hi&&m.length<20;q++)if(!n.includes(q))m.push(q);return m.length?`Партия ${k.split('|')[1]}: между первым и последним коробом нет мест ${m.join(', ')}${m.length==20?' и далее':''}.`:''}).filter(Boolean).join(' ');
  $('bads').textContent=S.bad.length?'Не учтены фото: '+S.bad.join(', '):'';
- $('rm').textContent=S.refN?`Упаковок в списке: ${S.refN}`:'Список не загружен';$('undo').disabled=!H.length;save()}
+ $('rm').textContent=S.refN?`Упаковок в списке: ${S.refN}.`+(S.ann.length?` Аннулированных коробов: ${S.ann.length}.`:''):'Список не загружен';$('undo').disabled=!H.length;save()}
 $('f').onsubmit=e=>{e.preventDefault();const t=$('code').value;if(!t.trim())return;snap();const r=add(t);say(r[1],r[0]?'':'bad');beep(r[0]);$('code').value='';draw();$('code').focus()};
 $('undo').onclick=()=>{if(H.length){S=JSON.parse(H.pop());sel=null;say('Последнее действие отменено.');draw()}};
 $('slots').onclick=e=>{const k=e.target.closest('[data-k]');if(k){sel=sel==k.dataset.k?null:k.dataset.k;draw()}};
@@ -69,7 +70,12 @@ $('copy').onclick=()=>{const q=s=>{s=String(s);if(/^[=+\-@]/.test(s))s="'"+s;ret
  for(const b of S.boxes){const a=inBox(b.id),v=verdict(b)[1],h=[b.batch,b.sn,'№'+b.g,dt(b.made)];if(!a.length)L.push([...h,'','','','','',v]);for(const i of a)L.push([...h,'№'+i.g,i.s,rdTxt(i.rd),pOk(i)?'совпала':i.p==2||i.rd&&i.rd.b&&i.rd.b!=b.batch?'другая':'не сверена',issues(i).join('. '),v])}
  for(const i of S.pool)L.push(['','','','','№'+i.g,i.s,rdTxt(i.rd),'','',place(i)[1]]);
  const u=URL.createObjectURL(new Blob(['﻿'+L.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv'})),e=document.createElement('a');e.href=u;e.download='sverka.csv';e.click();setTimeout(()=>URL.revokeObjectURL(u),9e3);$('cm').textContent='Файл sverka.csv скачан.'};
-$('rb').onclick=()=>{snap();const r={};let bad=0;for(const l of $('ref').value.split('\n')){if(!l.trim())continue;const m=l.match(/^\s*(\w+)[;,\t ]+(\d+)[;,\t ]+(01\d{14}21.+)$/);let p=m&&parse(m[3]);if(p&&p.item)r[p.item.key]=nz(m[1])+'|'+nz(m[2]);else bad++}S.ref=r;S.refN=Object.keys(r).length;draw();if(bad)$('rm').textContent+=`. Не распознано строк: ${bad}`};
+$('rb').onclick=()=>{snap();const r={};let bad=0;for(const l of $('ref').value.split('\n')){if(!l.trim())continue;const m=l.match(/^\s*(\w+)[;,\t ]+(\d+)[;,\t ]+(01\d{14}21.+)$/);let p=m&&parse(m[3]);if(p&&p.item)r[p.item.key]=nz(m[1])+'|'+nz(m[2]);else bad++}S.ref=r;S.ann=[];S.refN=Object.keys(r).length;draw();if(bad)$('rm').textContent+=`. Не распознано строк: ${bad}`};
+// Лог линии: итоговый состав коробов записан в последнем разделе qboxPallet. Логи разных партий складываются.
+function readLog(t){const L=t.split(/\r?\n/).map(l=>l.split(' | ').slice(2).join(' | ')||l);let i=L.length-1;while(i>=0&&!L[i].startsWith('===== qboxPallet'))i--;if(i<0)return null;let w=null,n=0,a=0,k=0;
+ for(const l of L.slice(i+1)){const m=l.match(/^sysn=\d+, sscc=([^,\s]+)/);if(m){const b=parse(m[1]).box;w=b?b.batch+'|'+b.sn:null;if(w&&l.includes('ANNULLED')){if(!S.ann.includes(w))S.ann.push(w);w=null;a++}else if(w)n++}else if(w&&/^01\d{14}21/.test(l)){const p=parse(l).item;if(p){S.ref[p.key]=w;k++}}}
+ S.refN=Object.keys(S.ref).length;return{n,a,k}}
+$('lg').onchange=async e=>{const F=[...e.target.files];e.target.value='';if(!F.length)return;snap();const o=[];for(const f of F){const r=readLog(await f.text());o.push(r&&r.k?`коробов ${r.n}, упаковок ${r.k}, аннулировано ${r.a}`:`${f.name}: состав коробов не найден`)}draw();$('rm').textContent='Прочитано: '+o.join('; ')+'.'};
 const js=s=>new Promise((y,n)=>{const e=document.createElement('script');e.src=s;e.onload=y;e.onerror=n;document.head.append(e)});let Z;
 const U=f=>new URL('lib/'+f,location.href).href;let T;
 async function eng(){if(Z)return Z;await js('lib/zxing.js');await ZXingWASM.prepareZXingModule({overrides:{locateFile:f=>U(f)},fireImmediately:true});return Z=ZXingWASM}

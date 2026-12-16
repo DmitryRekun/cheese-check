@@ -18,3 +18,5 @@ header{background:var(--top);padding:24px 0}#mode{border:0;padding:0;margin:0 0 
 [hidden]{display:none!important}
 #pool td:first-child{white-space:nowrap;overflow-wrap:normal}
 @media(max-width:600px){#pool td:first-child{font-size:13px}#pool td{padding-inline:5px}}
+.sn{font-family:"JetBrains Mono",Consolas,monospace;font-size:.95em}
+#lg{position:absolute;opacity:0;width:1px;height:1px}#lg:focus-visible+label{outline:3px solid #2a6fdb}
