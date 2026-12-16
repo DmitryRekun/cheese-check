@@ -34,3 +34,4 @@ h1{margin-bottom:4px}#ver{margin:0 0 14px;font-size:14px}
 code{font-family:"JetBrains Mono",Consolas,monospace;font-size:.92em;overflow-wrap:anywhere}.dm{font-size:15px}
 #cw{max-height:520px;overflow:auto;border:1px solid var(--line);border-radius:8px}#cw th{position:sticky;top:0;background:var(--bg)}#cw td:nth-child(2){white-space:nowrap}#ct .bx{background:var(--soft);font-weight:500}
 @media(max-width:600px){#cw table{font-size:13px}#cw th,#cw td{padding:8px 5px}}
+@media(max-width:600px){#cw td:nth-child(1),#cw th:nth-child(1){display:none}}
