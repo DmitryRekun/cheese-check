@@ -29,3 +29,4 @@ td small{display:block;font-size:13px}#one:has(#chk:empty) h3{display:none}
 @media(max-width:700px){#chk li{grid-template-columns:104px minmax(0,1fr);font-size:15px}#chk div{grid-template-columns:minmax(0,1fr)}}
 #fix{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}#fix input{flex:1 1 140px;width:auto}.none{color:var(--mute)}
 @media(max-width:600px){#list th,#list td{padding-inline:5px}#list th{font-size:13px}#list td{overflow-wrap:anywhere}}
+h1{margin-bottom:4px}#ver{margin:0 0 14px;font-size:14px}
