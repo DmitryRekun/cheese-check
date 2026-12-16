@@ -28,8 +28,14 @@ const Grouping = (() => {
     }
     close();
     const P = [];
+    // Выгрузка начинается с сыров и кончается этикеткой: значит, в ней этикетку снимали после сыров
+    const ends = {}; for (const e of ev) if (e.bx.length || e.it.length) { const t = ends[e.s] = ends[e.s] || {a: !e.bx.length}; t.z = !e.it.length; }
+    const rev = x => ends[x.s] && ends[x.s].a && ends[x.s].z;
     for (const x of G) {
       x.g = top(x.items.map(i => i.g)); x.batch = top(x.items.map(i => i.batch)); x.fit = fit(x.items);
+      // Последний короб паллеты и первый следующей идут подряд (176 и 177): их снимают как границы, сыры обычно не из них
+      const near = new Set([...x.before, ...x.after].map(l => { const b = labels.get(l.id).b; return body(b.g) + '|' + b.batch + '|' + b.sn; }));
+      const edge = b => [1, -1].some(d => near.has(body(b.g) + '|' + b.batch + '|' + (+b.sn + d)));
       const rate = (id, rel, k) => { // k: на сколько фото с этикетками дальше ближайшего
         const b = labels.get(id).b; if (body(b.g) != body(x.g)) return;
         let v = 0, log = false; const F = x.fit;
@@ -37,15 +43,17 @@ const Grouping = (() => {
           const ex = F.sn.filter(n => n === +b.sn).length / x.items.length;
           if (F.est != null) { const d = Math.abs(F.est - b.sn); if (d > 3 && ex < .6) return; v = 800 - Math.min(d, 3) * 2 + ex; } else if (ex >= .3 || F.sn.some(n => n && Math.abs(n - b.sn) <= 1)) v = 800 + ex; else return;
           log = true;
-        } else if (b.batch == x.batch) v = 100; else return;
+        } else if (b.batch == x.batch) v = edge(b) ? 40 : 100; else return;
         if (!log && x.pend) return; // перед сырами нечитаемое фото: скорее всего, это и была их этикетка
-        P.push({x, id, log, v: v + (rel == 'b' ? 50 : 20) - Math.min(k, 4) * 10 + Math.min(x.items.length, 10) / 10, rel});
+        P.push({x, id, log, k, edge: edge(b), v: v + ((rel == 'b') != rev(x) ? 50 : 20) - Math.min(k, 4) * 10 - (k && !log ? 50 : 0) + Math.min(x.items.length, 10) / 10, rel});
       };
       const step = (a, rel) => { const p = [...new Set(a.map(l => l.ph))].sort((m, n) => rel == 'b' ? n - m : m - n), u = new Set(); for (const l of rel == 'b' ? [...a].reverse() : a) if (!u.has(l.id)) { u.add(l.id); rate(l.id, rel, p.indexOf(l.ph)); } };
       step(x.before, 'b'); step(x.after, 'a');
     }
     P.sort((a, b) => b.v - a.v);
     for (const p of P) { if (p.x.label) continue; const l = labels.get(p.id); if (l.n && !(p.log && l.log && l.n + p.x.items.length <= qty)) continue; p.x.label = p.id; p.x.how = p.rel == 'a' ? 'этикетка после сыров' : 'этикетка перед сырами'; l.n += p.x.items.length; l.log = p.log; }
+    // Без лога рядом осталась ещё одна подходящая этикетка, и её сыров нет: выбор надо подтвердить глазами
+    for (const x of G) if (x.label) { const c = P.filter(p => p.x === x), me = c.find(p => p.id == x.label); if (me && !me.log) { const o = c.find(p => p.id != x.label && !p.k && !p.edge && !labels.get(p.id).n); if (o) x.alt = o.id; } }
     // Осталось без пары: короб перед сырами, если между ними не было нечитаемого фото. Несовпадение покажет проверка.
     for (const x of G) if (!x.label && !x.pend && x.before.length) { const id = x.before[x.before.length - 1].id; if (!labels.get(id).n) { x.label = id; x.how = 'этикетка перед сырами'; labels.get(id).n += x.items.length; } }
     return {groups: G, labels: [...labels.values()].map(l => l.b)};

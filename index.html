@@ -4,12 +4,12 @@
 <meta name="description" content="Сверка маркировки коробов и упаковок сыра по фотографиям: датаматрикс, партия, даты.">
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?11">
+<link rel="stylesheet" href="style.css?12">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@700&display=swap">
 </head><body>
-<header><div class="w"><h1>Сверка коробов и сыров</h1><p id="ver">Версия 11</p>
+<header><div class="w"><h1>Сверка коробов и сыров</h1><p id="ver">Версия 12</p>
 <fieldset id="mode"><legend>Что сделать с фотографиями</legend>
-<label><input type="radio" name="m" value="check" checked><span><b>Проверить короба.</b> Найдёт сыры, которые лежат не в своём коробе. Фото в порядке съёмки. Этикетка может быть снята до сыров или сразу после них.</span></label>
+<label><input type="radio" name="m" value="check" checked><span><b>Проверить короба.</b> Найдёт сыры, которые лежат не в своём коробе. Фото в порядке съёмки. Можно загрузить всё сразу: короб и его сыры, несколько коробов подряд, границы паллет.</span></label>
 <label><input type="radio" name="m" value="sort"><span><b>Разложить сыры.</b> Для упаковок, которые уже достали из коробов. Фото в любом порядке. Подскажет, куда положить каждую, но не проверит, где она лежит сейчас.</span></label></fieldset>
 <div id="lb"><input type="file" id="lg" accept=".log,.txt" multiple><label class="btn" for="lg">Загрузить логи (.log, .txt)</label><p id="ls"></p></div>
 <input type="file" id="ph" accept="image/*" multiple><label id="drop" for="ph"><b>Загрузить фотографии</b><span>Выберите сразу много или перетащите сюда</span></label>
@@ -18,7 +18,7 @@
 </details><button id="undo">Отменить последнее</button></div></header>
 <section id="uns" hidden><div class="w"><h2>Не уверен, проверьте: <span id="uc"></span></h2><p>Эти места прочитать не удалось. В подсчёт они не вошли.</p><ul id="ul"></ul></div></section>
 <section id="pool" hidden><div class="w"><h2>Куда класть упаковки</h2><p id="pn"></p><table><thead><tr><th>Упаковка</th><th>Прочитано</th><th>Куда</th></tr></thead><tbody id="pt"></tbody></table></div></section>
-<section id="one"><div class="w"><h2 id="bt"></h2><p id="look"></p><p id="bdm" class="dm"></p><h3>Что проверено</h3><ul id="chk"></ul><form id="fix" hidden><input type="text" id="fb" inputmode="numeric" placeholder="Партия" aria-label="Партия"><input type="text" id="fs" inputmode="numeric" placeholder="Номер места" aria-label="Номер места"><button class="k">Сохранить этикетку</button></form><h3>Упаковки</h3><div id="slots"></div><div class="row" style="margin-bottom:14px"><button id="allp">На всех упаковках партия совпала</button></div><div id="det"></div></div></section>
+<section id="one"><div class="w"><h2 id="bt"></h2><p id="look"></p><p id="bdm" class="dm"></p><h3>Что проверено</h3><ul id="chk"></ul><div id="altb" class="row" style="margin:14px 0" hidden><button id="alt1"></button><button id="alt2"></button></div><form id="fix" hidden><input type="text" id="fb" inputmode="numeric" placeholder="Партия" aria-label="Партия"><input type="text" id="fs" inputmode="numeric" placeholder="Номер места" aria-label="Номер места"><button class="k">Сохранить этикетку</button></form><h3>Упаковки</h3><div id="slots"></div><div class="row" style="margin-bottom:14px"><button id="allp">На всех упаковках партия совпала</button></div><div id="det"></div></div></section>
 <section id="list"><div class="w"><h2>Все короба</h2><p id="sum"></p><p id="lp"></p><label class="row" style="min-height:44px"><input type="checkbox" id="only" style="width:22px;height:22px">Показать только проблемные</label>
 <table><thead><tr><th>Место</th><th>Партия</th><th>Упаковок</th><th>Результат</th></tr></thead><tbody id="tb"></tbody></table><div style="height:16px"></div>
 <div class="row"><button class="k" id="copy">Скачать отчёт Excel</button><button id="csv">Скачать CSV</button><button id="clr">Очистить короба</button><button id="clg">Удалить лог</button></div><p id="cm" role="status" class="mute" style="margin-top:8px"></p></div></section>
@@ -27,4 +27,4 @@
 <section><div class="w"><h2>Если лога нет, а есть список</h2><p style="max-width:68ch">В коде сыра нет партии и номера места, поэтому точный короб проверяется по логу линии или списку вложений. Лог загружается вверху страницы. Список вставьте сюда, по одной упаковке в строке: партия; место; код сыра. Он заменит загруженный лог.</p>
 <textarea id="ref" rows="4" aria-label="Список вложений" placeholder="276;2;010460000000000121Abc12XyZ"></textarea><div class="row" style="margin-top:10px"><button id="rb">Применить список</button><span id="rm" role="status"></span></div>
 <p class="mute" style="margin-top:20px;max-width:68ch">Фотографии обрабатываются на вашем устройстве и никуда не отправляются. Результаты хранятся только в этом браузере, поэтому в конце смены скачайте отчёт.</p></div></section>
-<script src="lines.js?11"></script><script src="group.js?11"></script><script src="app.js?11"></script></body></html>
+<script src="lines.js?12"></script><script src="group.js?12"></script><script src="app.js?12"></script></body></html>
