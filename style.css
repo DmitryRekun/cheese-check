@@ -1,0 +1,20 @@
+
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1b1a14);--ink:light-dark(#1d1b10,#f4f0dc);--top:light-dark(#f4cb3a,#4a3b06);--line:light-dark(#d9d5c3,#47442f);--soft:light-dark(#f5f2e4,#28261c);--bad:light-dark(#b8201a,#ff8d80);--ok:light-dark(#17653a,#7fd6a0);--mute:light-dark(#615c47,#b9b39a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Golos Text",system-ui,sans-serif;overflow-x:clip}
+.w{max-width:1120px;margin:auto;padding:0 16px}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.08;margin:0 0 16px}h2{font-size:24px;line-height:1.15;margin:0 0 12px}p{margin:0 0 10px}
+button,.btn{font-family:inherit;font-size:16px;font-weight:500;line-height:1.2;min-height:44px;padding:10px 16px;border:1.5px solid var(--ink);border-radius:8px;background:transparent;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center}
+button.k{background:var(--ink);color:var(--bg)}input[type=text],textarea{font-family:inherit;font-size:16px;line-height:1.4;width:100%;min-height:52px;padding:12px;border:2px solid var(--ink);border-radius:8px;background:var(--bg);color:var(--ink)}
+:focus-visible{outline:3px solid #2a6fdb;outline-offset:2px}.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.bad{color:var(--bad)}.ok{color:var(--ok)}.mute{color:var(--mute)}
+section{padding:28px 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header{background:var(--top);padding:24px 0}#mode{border:0;padding:0;margin:0 0 14px;display:grid;gap:8px}#mode legend{padding:0;margin-bottom:6px;font-weight:500}#mode label{display:flex;gap:10px;align-items:flex-start;min-height:44px;cursor:pointer;max-width:76ch}#mode input{width:22px;height:22px;flex:none;margin:1px 0 0;accent-color:var(--ink)}#drop{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:150px;padding:20px;border:2px dashed var(--ink);border-radius:12px;background:var(--bg);cursor:pointer}#drop b{font-size:22px;line-height:1.2}#drop.on{border-style:solid}#bar{height:10px;border-radius:5px;background:var(--bg);margin-top:14px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--ink)}summary{cursor:pointer;min-height:44px;display:list-item;padding:10px 0}#f{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;margin-bottom:10px}#msg{font-size:20px;font-weight:700;margin:14px 0 0;min-height:30px;line-height:1.3;overflow-wrap:anywhere}#ph{position:absolute;opacity:0;width:1px;height:1px}#ph:focus-visible+#drop{outline:3px solid #2a6fdb}
+#slots{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:16px 0}#slots button{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;min-height:92px;padding:10px;background:var(--top);border-color:transparent;text-align:left}#slots button b{overflow-wrap:anywhere}#slots button small{font-size:13px}#slots .e{background:var(--soft);border:2px solid var(--bad);color:var(--bad)}#slots .sel{outline:3px solid var(--ink);outline-offset:2px}#slots div{border:1.5px dashed var(--line);border-radius:8px;min-height:92px;padding:10px;color:var(--mute)}#det{background:var(--soft);border-radius:8px;padding:16px}#det:empty{display:none}#look{font-size:18px}@media(max-width:600px){#slots{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#list{background:var(--soft)}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:middle}th{font-weight:500;color:var(--mute)}td button{min-width:56px;justify-content:center}tr.cur{background:var(--bg)}@media(max-width:600px){table{font-size:14px}}
+#pool td:first-child,#pool td:nth-child(2){overflow-wrap:anywhere}
+[hidden]{display:none!important}
+#pool td:first-child{white-space:nowrap;overflow-wrap:normal}
+@media(max-width:600px){#pool td:first-child{font-size:13px}#pool td{padding-inline:5px}}

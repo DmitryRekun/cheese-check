@@ -1,0 +1,102 @@
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),nz=s=>String(s).replace(/^0+(?=.)/,''),KEY='cheese-check-2';
+const FIX={'01':14,'11':6,'12':6,'13':6,'15':6,'17':6},VAR=['10','21','37','91','92','93'];
+const cdOk=g=>(10-[...g.slice(0,13)].reduce((a,d,i)=>a+d*(i%2?1:3),0)%10)%10==+g[13];
+function gs1(t){const r={};let i=0;while(i<t.length){if(t[i]=='\x1d'){i++;continue}const a=t.substr(i,2);i+=2;if(FIX[a]){r[a]=t.substr(i,FIX[a]);if(!/^\d+$/.test(r[a])||r[a].length<FIX[a])return null;i+=FIX[a]}else if(VAR.includes(a)){let e=t.indexOf('\x1d',i);if(e<0)e=t.length;r[a]=t.slice(i,e);i=e}else return null}return r}
+function parse(raw){let t=raw.trim().replace(/^\](d2|C1|Q3)/,'').replace(/[\s␝]+/g,'\x1d').replace(/^\x1d/,'');
+ if(/[а-яё]/i.test(t))return{err:'Сканер печатает русскими буквами. Переключите раскладку на английскую и повторите.'};
+ let r=gs1(t),m=!(r&&r['10']&&r['37']&&r['21'])&&t.replace(/\x1d/g,'').match(/^01(\d{14})11(\d{6})10(\d{4})37(\d{4})21(\d{5})$/);
+ if(m)r={'01':m[1],'11':m[2],'10':m[3],'37':m[4],'21':m[5]};
+ else if(!t.includes('\x1d')&&(m=t.match(/^01(\d{14})21(.{8}|.{6})93(.{4})$/)))r={'01':m[1],'21':m[2]};
+ if(r&&(r['10']||r['11']||r['37'])&&!(r['10']&&r['37']&&r['21'])||r&&!r['10']&&!r['93']&&r['21']&&![6,8,13].includes(r['21'].length))return{err:'Код считан не полностью. Отсканируйте ещё раз.'};
+ if(!r||!r['01']||!r['21'])return{err:'Код не распознан: нужен DataMatrix короба или сыра.'};
+ if(!cdOk(r['01']))return{err:'Код считан с ошибкой: не сходится контрольная цифра GTIN. Отсканируйте ещё раз.'};
+ if(r['10']&&r['37'])return{box:{id:[r['01'],nz(r['10']),nz(r['21'])].join('|'),g:r['01'],batch:nz(r['10']),made:r['11']||'',qty:+r['37'],sn:nz(r['21'])}};
+ return{item:{key:r['01']+r['21'],g:r['01'],s:r['21'],p:0}}}
+let S,H=[],sel=null;const pics=new Map();
+const blank=()=>({boxes:[],items:[],cur:null,ref:{},refN:0,pairs:{},bad:[],pool:[]});
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}S=S||blank();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},snap=()=>{H.push(JSON.stringify(S));if(H.length>50)H.shift()};
+const body=g=>g.slice(1,13),same=(b,g)=>body(b.g)==body(g)||S.pairs[b.g+'|'+g],nm=b=>`место ${b.sn}, партия ${b.batch}`,dt=d=>d?`${d.slice(4)}.${d.slice(2,4)}.${d.slice(0,2)}`:'';
+const boxOf=id=>S.boxes.find(b=>b.id==id),inBox=id=>S.items.filter(i=>i.box==id);
+function issues(it){const b=boxOf(it.box),o=[];if(!same(b,it.g)){const c=S.boxes.filter(x=>same(x,it.g));o.push('Другой товар'+(c.length?'. Подходит: '+c.slice(0,3).map(nm).join('; '):''))}
+ const d=S.items.find(x=>x.key==it.key);if(d!==it)o.push('Этот код уже есть в другом коробе: '+nm(boxOf(d.box)));
+ if(it.p==2)o.push('На упаковке другая партия');else if(!it.p&&it.rd&&it.rd.b&&it.rd.b!=b.batch)o.push(`На упаковке прочитана партия ${it.rd.b}, у короба ${b.batch}`);
+ if(S.refN){const r=S.ref[it.key];if(!r)o.push('Нет в списке изготовителя');else if(r!=b.batch+'|'+b.sn){const[x,y]=r.split('|');o.push(`По списку её короб: место ${y}, партия ${x}`)}}return o}
+const iso=d=>d?d.slice(6)+d.slice(3,5)+d.slice(0,2):'';
+function pOk(it){if(it.p)return it.p==1;const b=boxOf(it.box),r=it.rd;return!!(r&&r.b&&r.b==b.batch&&(!b.made||!r.pk||iso(r.pk)==b.made))}
+const rdTxt=r=>r?[r.b&&'партия '+r.b,r.pk&&'упакован '+r.pk,r.ex&&'годен до '+r.ex].filter(Boolean).join(', '):'';
+function verdict(b){const a=inBox(b.id),e=a.filter(i=>issues(i).length).length;if(e)return['bad','Ошибок: '+e];if(a.length>b.qty)return['bad','Лишних: '+(a.length-b.qty)];if(a.length<b.qty)return['mute','Не хватает: '+(b.qty-a.length)];const u=a.filter(i=>!pOk(i)).length;if(u)return['mute','Сверить партию: '+u];return['ok',S.refN?'Сходится со списком':'Товар, партия и число сходятся']}
+function beep(ok){try{beep.c=beep.c||new AudioContext();const o=beep.c.createOscillator(),g=beep.c.createGain();g.gain.value=.12;o.frequency.value=ok?900:220;o.connect(g).connect(beep.c.destination);o.start();o.stop(beep.c.currentTime+(ok?.08:.45))}catch(e){}}
+function say(t,c){$('msg').textContent=t;$('msg').className=c||''}
+function add(raw,rd){const r=parse(raw);if(r.err)return[0,r.err];
+ if(r.box){const b=r.box,was=boxOf(b.id);if(!was)S.boxes.push(b);S.cur=b.id;sel=null;return[1,(was?'Открыт короб: ':'Новый короб: ')+nm(b)+'. Сканируйте сыры.']}
+ const b=boxOf(S.cur);if(!b)return[0,'Сначала отсканируйте короб.'];
+ const old=S.items.find(i=>i.key==r.item.key&&i.box==b.id);if(old){if(rd&&rd.b&&!(old.rd&&old.rd.b))old.rd=rd;if(rd)return[1,'']}
+ if(old)return[0,'Эта упаковка уже отсканирована в этом коробе.'];
+ const it={...r.item,box:b.id,rd};S.items.push(it);const e=issues(it),n=inBox(b.id).length;if(e.length){sel=it.key;return[0,e.join('. ')]}
+ return n>b.qty?[0,`Лишняя упаковка: ${n} из ${b.qty}`]:[1,`Товар верный, ${n} из ${b.qty}.`+(pOk(it)?' Партия совпала.':` Сверьте на упаковке партию ${b.batch}.`)]}
+function place(i){const r=S.ref[i.key];if(r){const[x,y]=r.split('|');return['ok',`Место ${y}, партия ${x}`]}
+ const pr=S.boxes.filter(b=>same(b,i.g));if(!pr.length)return['bad','Нет короба с таким товаром'];
+ if(!i.rd||!i.rd.b)return['mute','Партия не прочитана, переснимите'];
+ const c=pr.filter(b=>b.batch==i.rd.b);if(!c.length)return['bad',`Нет короба партии ${i.rd.b}`];
+ if(i.rd.pk&&!c.some(b=>!b.made||b.made==iso(i.rd.pk)))return['mute',`Партия ${i.rd.b}, но дата другая: сверьте`];
+ return['ok',`Партия ${i.rd.b}: `+(c.length==1?'место ':'любое из мест ')+c.map(b=>b.sn).sort((a,b)=>a-b).slice(0,12).join(', ')+(c.length>12?' и далее':'')]}
+function drawPool(){$('pool').hidden=!S.pool.length;$('one').hidden=S.pool.length>0&&!(S.cur&&inBox(S.cur).length);const P=S.pool.map(i=>[i,place(i)]),n=P.filter(x=>x[1][0]=='ok').length;$('pn').textContent=`Упаковок: ${P.length}. Место найдено: ${n}. Требуют внимания: ${P.length-n}.`;
+ const o={bad:0,mute:1,ok:2};$('pt').innerHTML=P.sort((a,b)=>o[a[1][0]]-o[b[1][0]]||a[1][1].localeCompare(b[1][1],'ru',{numeric:true})).map(([i,v])=>`<tr><td><b>${esc(i.s)}</b></td><td>${esc(rdTxt(i.rd)||'нет данных')}</td><td class="${v[0]}">${esc(v[1])}</td></tr>`).join('')}
+function draw(){const b=boxOf(S.cur);$('allp').hidden=!b||!inBox(b.id).length;
+ if(!b){$('bt').textContent='Короб не выбран';$('look').textContent=S.boxes.length?'Выберите короб в таблице ниже.':'Загрузите фотографии коробов и сыров, результат появится здесь.';$('slots').innerHTML='';$('det').innerHTML=''}
+ else{const a=inBox(b.id),v=verdict(b);$('bt').textContent=`Короб, место ${b.sn}: ${a.length} из ${b.qty}`;
+ $('look').innerHTML=`<b class="${v[0]}">${esc(v[1])}.</b> На упаковках должно быть: партия <b>${esc(b.batch)}</b>${b.made?`, дата <b>${esc(dt(b.made))}</b>`:''}.`;
+ $('slots').innerHTML=a.map(i=>{const e=issues(i);return`<button data-k="${esc(i.key)}" class="${e.length?'e':''} ${sel==i.key?'sel':''}"><b>${esc(i.s)}</b><small>${e.length?'Ошибка':pOk(i)?'Партия совпала':'Сверьте партию'}</small></button>`}).join('')+Array.from({length:Math.min(60,Math.max(0,b.qty-a.length))},(_,n)=>`<div>${a.length+n+1}</div>`).join('');
+ const i=a.find(x=>x.key==sel);$('det').innerHTML=i?`<p><b>Упаковка ${esc(i.s)}</b></p><p class="bad">${esc(issues(i).join('. '))}</p><p>${i.rd?'Прочитано на упаковке: '+esc(rdTxt(i.rd)||'ничего не разобрать')+'.':'Партия на фото не прочитана, сверьте глазами.'}</p>${pics.has(i.key)?`<img src="${pics.get(i.key)}" alt="Печать на упаковке" style="max-width:100%;width:280px;border-radius:6px;display:block;margin-bottom:12px">`:''}<div class="row"><button data-a="1">Партия совпала</button><button data-a="2">Другая партия</button>${same(b,i.g)?'':'<button data-a="pair">Это тот же товар</button>'}<button data-a="del">Убрать</button></div>`:''}
+ const vs=S.boxes.map(x=>[x,verdict(x)]),nb=vs.filter(x=>x[1][0]=='bad').length,ok=vs.filter(x=>x[1][0]=='ok').length;
+ $('sum').textContent=`Коробов: ${vs.length}. Сходятся: ${ok}. С ошибками: ${nb}. Не закончены: ${vs.length-ok-nb}.`;
+ drawPool();
+ $('tb').innerHTML=vs.filter(x=>!$('only').checked||x[1][0]=='bad').sort((p,q)=>p[0].batch.localeCompare(q[0].batch,'ru',{numeric:true})||p[0].sn.localeCompare(q[0].sn,'ru',{numeric:true})).map(([x,v])=>`<tr class="${x.id==S.cur?'cur':''}"><td><button data-b="${esc(x.id)}" aria-label="Открыть место ${esc(x.sn)}">${esc(x.sn)}</button></td><td>${esc(x.batch)}</td><td>${inBox(x.id).length} из ${x.qty}</td><td class="${v[0]}">${esc(v[1])}</td></tr>`).join('');
+ const gr={};S.boxes.forEach(x=>{if(/^\d+$/.test(x.sn))(gr[x.g+'|'+x.batch]=gr[x.g+'|'+x.batch]||[]).push(+x.sn)});
+ $('gap').textContent=Object.entries(gr).map(([k,n])=>{const lo=Math.min(...n),hi=Math.max(...n),m=[];for(let q=lo;q<hi&&m.length<20;q++)if(!n.includes(q))m.push(q);return m.length?`Партия ${k.split('|')[1]}: между первым и последним коробом нет мест ${m.join(', ')}${m.length==20?' и далее':''}.`:''}).filter(Boolean).join(' ');
+ $('bads').textContent=S.bad.length?'Не учтены фото: '+S.bad.join(', '):'';
+ $('rm').textContent=S.refN?`Упаковок в списке: ${S.refN}`:'Список не загружен';$('undo').disabled=!H.length;save()}
+$('f').onsubmit=e=>{e.preventDefault();const t=$('code').value;if(!t.trim())return;snap();const r=add(t);say(r[1],r[0]?'':'bad');beep(r[0]);$('code').value='';draw();$('code').focus()};
+$('undo').onclick=()=>{if(H.length){S=JSON.parse(H.pop());sel=null;say('Последнее действие отменено.');draw()}};
+$('slots').onclick=e=>{const k=e.target.closest('[data-k]');if(k){sel=sel==k.dataset.k?null:k.dataset.k;draw()}};
+$('det').onclick=e=>{const a=e.target.dataset.a;if(!a)return;const i=S.items.find(x=>x.key==sel&&x.box==S.cur);snap();if(a=='del')S.items.splice(S.items.indexOf(i),1);else if(a=='pair')S.pairs[boxOf(S.cur).g+'|'+i.g]=1;else i.p=+a;sel=null;draw()};
+$('allp').onclick=()=>{snap();inBox(S.cur).forEach(i=>{if(i.p!=2)i.p=1});draw()};
+$('tb').onclick=e=>{const b=e.target.closest('[data-b]');if(b){S.cur=b.dataset.b;sel=null;say('');draw();$('one').hidden=false;$('bt').scrollIntoView({block:'center'})}};$('only').onchange=draw;
+$('clr').onclick=()=>{snap();S=blank();sel=null;say('Очищено. Вернуть можно кнопкой «Отменить последнее».');draw();scrollTo(0,0)};
+$('copy').onclick=()=>{const q=s=>{s=String(s);if(/^[=+\-@]/.test(s))s="'"+s;return/[";\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s},L=[['Партия короба','Место','GTIN короба','Дата короба','GTIN сыра','Серийный номер','Прочитано на упаковке','Партия','Замечания','Итог']];
+ for(const b of S.boxes){const a=inBox(b.id),v=verdict(b)[1],h=[b.batch,b.sn,'№'+b.g,dt(b.made)];if(!a.length)L.push([...h,'','','','','',v]);for(const i of a)L.push([...h,'№'+i.g,i.s,rdTxt(i.rd),pOk(i)?'совпала':i.p==2||i.rd&&i.rd.b&&i.rd.b!=b.batch?'другая':'не сверена',issues(i).join('. '),v])}
+ for(const i of S.pool)L.push(['','','','','№'+i.g,i.s,rdTxt(i.rd),'','',place(i)[1]]);
+ const u=URL.createObjectURL(new Blob(['﻿'+L.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv'})),e=document.createElement('a');e.href=u;e.download='sverka.csv';e.click();setTimeout(()=>URL.revokeObjectURL(u),9e3);$('cm').textContent='Файл sverka.csv скачан.'};
+$('rb').onclick=()=>{snap();const r={};let bad=0;for(const l of $('ref').value.split('\n')){if(!l.trim())continue;const m=l.match(/^\s*(\w+)[;,\t ]+(\d+)[;,\t ]+(01\d{14}21.+)$/);let p=m&&parse(m[3]);if(p&&p.item)r[p.item.key]=nz(m[1])+'|'+nz(m[2]);else bad++}S.ref=r;S.refN=Object.keys(r).length;draw();if(bad)$('rm').textContent+=`. Не распознано строк: ${bad}`};
+const js=s=>new Promise((y,n)=>{const e=document.createElement('script');e.src=s;e.onload=y;e.onerror=n;document.head.append(e)});let Z;
+const U=f=>new URL('lib/'+f,location.href).href;let T;
+async function eng(){if(Z)return Z;await js('lib/zxing.js');await ZXingWASM.prepareZXingModule({overrides:{locateFile:f=>U(f)},fireImmediately:true});return Z=ZXingWASM}
+async function ocr(){if(T)return T;await js('lib/tesseract.min.js');const t=await Tesseract.createWorker('eng',1,{workerPath:U('worker.min.js'),corePath:U(''),langPath:U('').replace(/\/$/,''),workerBlobURL:false});return T=t}
+// Печать на упаковке стоит слева от датаматрикса: две даты, под ними партия. Участок берём в системе координат самого кода, поэтому поворот фото не мешает.
+function cut(im,q,u0,u1,v0,v1,z){const c=document.createElement('canvas');c.width=(u1-u0)*z;c.height=(v1-v0)*z;const x=c.getContext('2d'),ux=q[1].x-q[0].x,uy=q[1].y-q[0].y,vx=q[3].x-q[0].x,vy=q[3].y-q[0].y,D=ux*vy-uy*vx,a=vy/D*z,b=-uy/D*z,e=-vx/D*z,f=ux/D*z;
+ x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.setTransform(a,b,e,f,-(a*q[0].x+e*q[0].y)-u0*z,-(b*q[0].x+f*q[0].y)-v0*z);x.drawImage(im,0,0);return c}
+function gray(c,lo){const x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height),p=d.data,h=new Uint32Array(256);for(let i=0;i<p.length;i+=4){const g=(p[i]*.6+p[i+1]*.4)|0;p[i]=g;h[g]++}const n=p.length/4;let a=0,k=0;while(k<n*.01)k+=h[a++];let b=255;k=0;while(k<n*.3)k+=h[b--];b=Math.max(b,a+10);
+ for(let i=0;i<p.length;i+=4){const g=Math.max(0,Math.min(255,(p[i]-a)/(b-a)*255*lo));p[i]=p[i+1]=p[i+2]=g;p[i+3]=255}x.putImageData(d,0,0);return c}
+const vote=a=>{const n={};let w='';for(const x of a)if(x&&(n[x]=(n[x]||0)+1)>1&&!w)w=x;return w};
+async function readPrint(im,q){const t=await ocr(),B=[],K=[],E=[];for(const[z,lo]of[[170,1],[130,1.15],[220,1]]){
+ await t.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789'});let r=(await t.recognize(gray(cut(im,q,-1.62,-.55,.5,1.08,z),lo))).data.text.match(/\d+/g);B.push(r&&r.length==1?nz(r[0]):'');
+ await t.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:'0123456789.'});r=(await t.recognize(gray(cut(im,q,-1.62,-.1,-.5,.5,z),lo))).data.text.split('\n').map(l=>l.replace(/\s/g,'').match(/(\d\d)\.?(\d\d)\.?(\d\d)$/)).filter(m=>m&&+m[1]<32&&+m[2]<13).map(m=>m.slice(1).join('.'));
+ if(r.length>1){K.push(r[0]);E.push(r[1])}else if(r.length)E.push(r[0]);window.DBG&&console.log('ocr',z,B.at(-1),r.join('|'))}
+ return{b:vote(B),pk:vote(K),ex:vote(E)}}
+async function scan(file){const z=await eng(),im=await createImageBitmap(file),k=Math.min(1,2400/Math.max(im.width,im.height)),W=Math.round(im.width*k),H2=Math.round(im.height*k),out={},P0=(p,X,Y,s)=>['topLeft','topRight','bottomRight','bottomLeft'].map(n=>({x:(X+p[n].x/s)/k,y:(Y+p[n].y/s)/k}));
+ const c=document.createElement('canvas'),x=c.getContext('2d',{willReadFrequently:true}),T=Math.round(Math.max(W,H2)*.32),st=Math.round(T*.34);
+ async function go(X,Y,w,h,s){c.width=Math.round(w*s);c.height=Math.round(h*s);x.imageSmoothingQuality='high';x.drawImage(im,X/k,Y/k,w/k,h/k,0,0,c.width,c.height);for(const r of await z.readBarcodes(x.getImageData(0,0,c.width,c.height),{formats:['DataMatrix'],tryHarder:true,textMode:'Plain',maxNumberOfSymbols:50}))if(r.isValid!==false){const p=r.position,a=Math.hypot(p.topRight.x-p.topLeft.x,p.topRight.y-p.topLeft.y)/s;const g=parse(r.text);if(!g.err&&!(out[r.text]&&out[r.text].a>=a))out[r.text]={t:r.text,a,r:g,q:P0(p,X,Y,s)}}}
+ await go(0,0,W,H2,1);const Q=T>600?[1]:[1,2];for(let Y=0;Y<H2-T*.4;Y+=st){for(let X=0;X<W-T*.4;X+=st)for(const s of Q)await go(X,Y,Math.min(T,W-X),Math.min(T,H2-Y),s);await new Promise(r=>setTimeout(r))}const A=Object.values(out);for(const p of A)if(p.r.item){try{p.rd=await readPrint(im,p.q);pics.set(p.r.item.key,cut(im,p.q,-1.7,1.1,-.55,1.15,120).toDataURL('image/jpeg',.8))}catch(e){console.error(e)}}im.close();return A}
+let busy=0;async function load(fl){if(busy)return;const F=[...fl].filter(f=>f.type.startsWith('image/')||/\.(hei[cf]|jpe?g|png|webp)$/i.test(f.name)).sort((a,b)=>a.name.localeCompare(b.name,'ru',{numeric:true}));if(!F.length)return;busy=1;snap();const sort=document.querySelector('[name=m]:checked').value=='sort';let nb=0,ni=0,n=0;if(!sort){S.cur=null;sel=null}$('bar').hidden=false;
+ for(const f of F){say(`Читаю фото ${n+1} из ${F.length}. Первое фото может занять до минуты: загружается модуль чтения.`.slice(0,n?`Читаю фото ${n+1} из ${F.length}.`.length:undefined));let P=[],why='код не считан';try{P=await scan(f)}catch(x){console.error(x);why='файл не открылся, нужен JPG или PNG'}
+ $('bar').firstChild.style.width=++n/F.length*100+'%';S.bad=S.bad.filter(q=>!q.startsWith(f.name+' ('));if(!P.length){S.bad.push(`${f.name} (${why})`);draw();continue}
+ P.sort((p,q)=>!!q.r.box-!!p.r.box||(p.r.box?p.a-q.a:p.q[0].y-q.q[0].y));
+ if(!sort&&!S.cur&&!P[0].r.box){S.bad.push(f.name+' (перед ним нет фото короба)');draw();continue}
+ for(const p of P){if(p.r.box){nb++;add(p.t)}else{ni++;if(sort){const o=S.pool.find(i=>i.key==p.r.item.key);if(!o)S.pool.push({...p.r.item,rd:p.rd});else if(!(o.rd&&o.rd.b))o.rd=p.rd}else add(p.t,p.rd)}}draw()}
+ const e=sort?S.pool.filter(i=>place(i)[0]!='ok').length:S.boxes.filter(b=>verdict(b)[0]=='bad').length;$('bar').hidden=true;busy=0;
+ say(`Готово, фото: ${F.length}. Прочитано коробов: ${nb}, сыров: ${ni}. `+(sort?`Упаковок требуют внимания: ${e}.`:`Коробов с ошибками: ${e}.`)+(S.bad.length?` Не учтено фото: ${S.bad.length}, список ниже.`:''),e||S.bad.length?'bad':'')}
+$('ph').onchange=e=>{const f=[...e.target.files];e.target.value='';load(f)};const dz=$('drop');for(const v of['dragover','drop','dragleave'])dz.addEventListener(v,e=>{e.preventDefault();dz.classList.toggle('on',v=='dragover');if(v=='drop')load(e.dataTransfer.files)});
+draw();
+}
