@@ -52,7 +52,7 @@ const dOff=it=>{const b=boxOf(it.box),m=dateOf(it,'mk'),p=dateOf(it,'pk');if(it.
 function issues(it){const b=boxOf(it.box),o=[];if(b.unk){const d=S.items.find(x=>x.key==it.key);return d!==it?['Этот код уже есть в другом коробе: '+nm(boxOf(d.box))]:o}
  if(!same(b,it.g)){const c=S.boxes.filter(x=>same(x,it.g));o.push('Другой товар'+(c.length?'. Подходит: '+c.slice(0,3).map(nm).join('; '):''))}
  const d=S.items.find(x=>x.key==it.key);if(d!==it&&!mine(it,b))o.push('Этот код уже есть в другом коробе: '+nm(boxOf(d.box)));
- if(it.p==2)o.push('На упаковке другая партия');else if(!it.p&&it.rd&&it.rd.b&&!unsure(it)&&it.rd.b!=b.batch)o.push(`На упаковке прочитана партия ${it.rd.b}, у короба ${b.batch}`);
+ if(it.p==2)o.push('На упаковке другая партия');else if(!it.p&&it.rd&&it.rd.b&&!it.rd.u&&!unsure(it)&&it.rd.b!=b.batch)o.push(`На упаковке прочитана партия ${it.rd.b}, у короба ${b.batch}`);
  if(REFN&&!mine(it,b)){const r=REF[it.key],q=SEQ.get(it.key);if(!r){if(logOf(b))o.push(q&&q[0].cam[q[1]]?`Её короб на линии отбраковала камера (примерно место ${q[0].cam[q[1]]})`:'По логу её нет ни в одном годном коробе')}else if(r!=b.batch+'|'+b.sn){const[x,y]=r.split('|');o.push(`По логу её короб: место ${y}, партия ${x}`)}}return o}
 const iso=d=>d?d.slice(6)+d.slice(3,5)+d.slice(0,2):'';
 const inRef=(it,b)=>REF[it.key]==b.batch+'|'+b.sn;
@@ -61,10 +61,12 @@ function pOk(it){const b=boxOf(it.box),r=it.rd;if(it.p)return it.p==1;if(b.unk||
 const cutNo=(x,bs,it)=>!!x&&!bs.some(b=>b.batch==x)&&!S.boxes.some(b=>!b.unk&&b.batch==x&&same(b,it.g))&&![...S.items,...S.pool].some(i=>i.key!=it.key&&i.g==it.g&&i.rd&&i.rd.b==x&&!i.rd.u);
 const unsure=it=>{const r=it.rd;if(it.p||!r)return false;const b=it.box&&boxOf(it.box);if(b&&mine(it,b))return!!r.b&&!r.u&&r.b!=b.batch&&!cutNo(r.b,[b],it);return!!r.u||!!(b&&!b.unk&&cutNo(r.b,[b],it))},unBox=id=>S.un.filter(u=>u.box==id).length;
 const rdTxt=r=>r?[r.b&&'партия '+r.b,r.mk&&'изготовлен '+r.mk,r.pk&&'упакован '+r.pk,r.ex&&'годен до '+r.ex].filter(Boolean).join(', '):'';
+// Партия сыра для отчёта: с упаковки, иначе из лога, иначе партия короба с вопросом
+const batchOf=(i,b)=>{const r=i.rd||{},l=SEQ.get(i.key);if(b&&!b.unk&&i.p==1)return b.batch;if(r.b&&!r.u)return r.b;if(l)return l[0].batch;return b&&!b.unk&&i.p!=2?b.batch+' ?':r.b?r.b+' ?':''};
 // Короткая причина для ячейки упаковки
 const refTxt=r=>{const[x,y]=r.split('|');return`По логу место ${y}`};
 function guess(b){const c={};for(const i of inBox(b.id)){const r=REF[i.key];if(r)c[r]=(c[r]||0)+1}return Object.entries(c).sort((x,y)=>y[1]-x[1])}
-function brief(i){const b=boxOf(i.box),r=REF[i.key];if(b.unk)return issues(i).length?'Повтор':r?refTxt(r):i.rd&&i.rd.b?'Партия '+i.rd.b:'Нет этикетки';if(!same(b,i.g))return'Другой товар';if(!issues(i).length&&!inRef(i,b)&&mine(i,b))return unsure(i)?'Не уверен':dOff(i)?'Сверьте дату':r?`Верно, в логе ошибка: ${r.split('|')[1]}`:'Верно, в логе не записан';if(r&&!inRef(i,b)){const[x,y]=r.split('|');return x==b.batch?`По логу место ${y}`:`По логу партия ${x}`}
+function brief(i){const b=boxOf(i.box),r=REF[i.key];if(b.unk)return issues(i).length?'Повтор':r?refTxt(r):i.rd&&i.rd.b?'Партия '+i.rd.b:'Нет этикетки';if(!same(b,i.g))return'Другой товар';if(!issues(i).length&&!inRef(i,b)&&mine(i,b))return unsure(i)?'Не уверен':dOff(i)?'Сверьте дату':r?`Верно, в логе ошибка: ${r.split('|')[1]}`:'Верно, в логе не записан';if(r&&!mine(i,b)){const[x,y]=r.split('|');return x==b.batch?`По логу место ${y}`:`По логу партия ${x}`}
  if(!r&&logOf(b)&&!mine(i,b))return'Нет в логе';const e=issues(i);if(e.length)return S.items.find(x=>x.key==i.key)!==i&&!inRef(i,b)?'Повтор':i.p==2||!i.rd||!i.rd.b?'Другая партия':`Партия ${i.rd.b}`;
  return unsure(i)?'Не уверен':dOff(i)?'Сверьте дату':inRef(i,b)?'Верно по логу':pOk(i)?'Партия совпала':'Сверьте партию'}
 // Все проверки короба: [состояние, название, пояснение]
@@ -108,8 +110,8 @@ $('ul').onclick=e=>{const o=e.target.closest('[data-o]');if(o)return openPh(S.un
 function why(b,v){if(b.unk){const F=fit(b);if(F&&F.est)return`<small>По времени похоже на место ${F.est}, партия ${esc(F.l.batch)}</small>`;const g=guess(b)[0];return g?`<small>По логу похоже на место ${esc(g[0].split('|')[1])}</small>`:''}if(v[0]!='bad')return'';const c={};for(const i of inBox(b.id))if(issues(i).length){const t=brief(i);c[t]=(c[t]||0)+1}const e=Object.entries(c);return e.length?`<small>${e.slice(0,3).map(([t,n])=>esc(t)+(n>1?`: ${n}`:'')).join('; ')}${e.length>3?' и другие':''}</small>`:''}
 // Список всех прочитанных кодов: короб, затем его сыры
 // Дата упаковки: с самой упаковки, а если не прочитана, то общая для партии
-function packBy(g,batch){const c={};for(const i of[...S.items,...S.pool])if(body(i.g)==body(g)&&i.rd&&i.rd.b==batch){const d=dateOf(i,'pk');if(d)c[d]=(c[d]||0)+1}const t=Object.entries(c).sort((x,y)=>y[1]-x[1])[0];return t&&t[1]>2?t[0]:''}
-const y4=d=>d?d.replace(/(\d\d)$/,'20$1'):'',packOf=(i,b)=>{const d=dateOf(i,'pk');if(d)return y4(d);const q=packBy(i.g,i.rd&&i.rd.b||(b&&b.batch)||'');return q?y4(q)+' (по партии)':''},packBox=b=>{if(b.unk)return'';const c={};for(const i of inBox(b.id)){const d=dateOf(i,'pk');if(d)c[d]=(c[d]||0)+1}const t=Object.entries(c).sort((x,y)=>y[1]-x[1])[0];return y4(t?t[0]:packBy(b.g,b.batch))};
+function packBy(g,batch,k='pk'){const c={};for(const i of[...S.items,...S.pool])if(body(i.g)==body(g)&&i.rd&&i.rd.b==batch&&!i.rd.u){const d=dateOf(i,k);if(d)c[d]=(c[d]||0)+1}const t=Object.entries(c).sort((x,y)=>y[1]-x[1])[0];return t&&t[1]>2?t[0]:''}
+const y4=d=>d?d.replace(/(\d\d)$/,'20$1'):'',packOf=(i,b)=>{const d=dateOf(i,'pk');if(d)return y4(d);const q=packBy(i.g,batchOf(i,b).replace(' ?',''));return q?y4(q)+' (по партии)':''},packBox=b=>{if(b.unk)return'';const c={};for(const i of inBox(b.id)){const d=dateOf(i,'pk');if(d)c[d]=(c[d]||0)+1}const t=Object.entries(c).sort((x,y)=>y[1]-x[1])[0];return y4(t?t[0]:packBy(b.g,b.batch))};
 function codes(){const o=[];for(const b of[...S.boxes].map(b=>(b.unk=b.unk||0,b)).sort(bySn)){if(!b.unk)o.push({t:'Короб',b,x:b});for(const i of inBox(b.id))o.push({t:'Сыр',b,x:i})}for(const i of S.pool)o.push({t:'Сыр',b:null,x:i});return o}
 function drawCodes(){const C=codes(),ok=C.filter(c=>full(c.x)).length;$('codes').hidden=!C.length;$('cn').textContent=`Коробов: ${C.filter(c=>c.t=='Короб').length}, сыров: ${C.filter(c=>c.t=='Сыр').length}. Полных кодов: ${ok} из ${C.length}.`+(ok<C.length?' У остальных код не сохранён: загрузите их фото ещё раз.':'');
  $('ct').innerHTML=C.map(c=>`<tr class="${c.t=='Короб'?'bx':''}"><td>${c.t}</td><td>${c.b&&!c.b.unk?esc(c.b.batch)+' / '+esc(c.b.sn):'?'}</td><td>${esc((c.t=='Короб'?packBox(c.x):packOf(c.x,c.b)).replace(' (по партии)',''))}</td><td><code>${esc(full(c.x)||'нет')}</code></td></tr>`).join('')}
@@ -155,7 +157,7 @@ function tables(){const B=[...S.boxes].map(b=>(b.unk=b.unk||0,b)).sort(bySn),ro=
  const bh=['Итог','Партия','Место','Результат','Прочитано','Должно быть','Ошибок','Сомнений','По логу в этом коробе','По логу в других коробах','Где они должны быть','Место по времени на линии','Изготовлен','GTIN короба','Фото этикетки','Датаматрикс короба'],
  br=B.map(b=>{const a=inBox(b.id),v=verdict(b),l=logOf(b),o=guess(b).filter(([r])=>b.unk||r!=b.batch+'|'+b.sn);return{k:v[0],lg:!!l,c:[v[0]=='ok'&&!l?'Верно, без лога':WS[v[0]],num(b.unk?'':b.batch),num(b.unk?'':b.sn),v[1],a.length,b.qty,b.unk?0:a.filter(i=>issues(i).length).length,a.filter(i=>unsure(i)||dOff(i)).length+unBox(b.id),l?a.filter(i=>inRef(i,b)).length:'нет лога',l||b.unk?o.reduce((s,x)=>s+x[1],0):'нет лога',o.map(([r,n])=>`${r.split('|')[0]}/${r.split('|')[1]}: ${n}`).join(', '),(f=>f&&f.est!=null?f.est:'')(fit(b)),ds(dt(b.made)),b.unk?'':b.g,b.man?'введена вручную':(b.f||'')+(b.how?`, ${b.how}`:''),b.unk?'':full(b)]}});
  const ph=['Итог','Причина','Что сделать','Партия короба','Место короба','Серийный номер','Партия на упаковке','Партия по логу','Место по логу','Изготовлен','Упакован','Годен до','GTIN сыра','Фото','Датаматрикс сыра','Датаматрикс короба'],
- row=(i,b,v,t)=>{const r=(REF[i.key]||'').split('|');return{k:v[0],lg:!!REF[i.key],c:[v[0]=='ok'&&!REF[i.key]?'Верно, без лога':WS[v[0]],v[1],t,num(b?b.batch:''),num(b?b.sn:''),i.s,i.rd&&i.rd.b?i.rd.u?i.rd.b+' ?':num(i.rd.b):'',num(r[0]||''),num(r[1]||''),ds(dateOf(i,'mk')),ds(dateOf(i,'pk')),ds(dateOf(i,'ex')),i.g,i.f||'',full(i),b?full(b):'']}},
+ row=(i,b,v,t)=>{const r=(REF[i.key]||'').split('|');return{k:v[0],lg:!!REF[i.key],c:[v[0]=='ok'&&!REF[i.key]?'Верно, без лога':WS[v[0]],v[1],t,num(b?b.batch:''),num(b?b.sn:''),i.s,num(batchOf(i,b)),num(r[0]||''),num(r[1]||''),...['mk','pk','ex'].map(k=>{const d=dateOf(i,k),q=d?'':packBy(i.g,batchOf(i,b).replace(' ?',''),k);return d?ds(d):q?y4(q)+' (по партии)':''}),i.g,i.f||'',full(i),b?full(b):'']}},
  pr=B.flatMap(b=>inBox(b.id).map(i=>{const v=packSt(i);return row(i,b.unk?null:b,v,todo(i,v))}).sort((x,y)=>ro[x.k]-ro[y.k])).concat(S.pool.map(i=>{const v=place(i);return row(i,null,[v[0]=='mute'?'warn':v[0],v[1]],'')}));
  const uh=['Фото','Причина','Что сделать','Партия короба','Место короба'],ur=S.un.map(u=>{const b=boxOf(u.box);return{k:'warn',c:[u.f,u.why,u.tip,num(b&&!b.unk?b.batch:''),num(b&&!b.unk?b.sn:'')]}});
  const c=k=>br.filter(x=>x.k==k).length,p=k=>pr.filter(x=>x.k==k).length,lm=[...LOGS.values()].map(b=>b.batch).sort((x,y)=>x-y).join(', ');
@@ -169,7 +171,7 @@ const boxRes=b=>b.unk?'Короб не определён: этикетка не
 const filled=()=>S.boxes.map(b=>(b.unk=b.unk||0,b)).filter(b=>inBox(b.id).length).sort(bySn),pst=i=>{const v=packSt(i);return v[0]=='ok'?(REF[i.key]?'Верно':'Верно, без лога'):v[0]=='shift'?(REF[i.key]?`Лежит верно, в логе ошибка: место ${REF[i.key].split('|')[1]}`:'Лежит верно, в логе ошибка: короб не записан'):WS[v[0]]+': '+v[1]};
 $('csv').onclick=()=>{const L=[MH];for(const b of filled())inBox(b.id).forEach((i,n)=>L.push([b.unk?i.rd&&i.rd.b||'':b.batch,b.unk?'?':b.sn,packBox(b),b.unk?'':full(b),n+1,full(i),packOf(i,b),pst(i),boxRes(b)]));dl(`sverka_${stamp()}.csv`,csv(L),'text/csv')};
 // То же блоками для Excel: короб, под ним его сыры
-function blocks(){const R=[],d=x=>/^\d\d\.\d\d\.\d{4}$/.test(x)?{d:x.slice(0,6)+x.slice(8)}:x;for(const b of filled()){const a=inBox(b.id),v=verdict(b);if(R.length)R.push({c:[]});R.push({k:v[0],box:1,c:['КОРОБ',num(b.unk?a[0].rd&&a[0].rd.b||'':b.batch),b.unk?'?':num(b.sn),d(packBox(b)),b.unk?(b.pend?'этикетка не прочитана: '+b.pend:'этикетка не найдена'):full(b),`Сыров: ${a.length} из ${b.qty}. ${boxRes(b)}`]});a.forEach((i,n)=>{R.push({k:packSt(i)[0],c:[`Сыр ${n+1}`,num(i.rd&&i.rd.b||''),'',d(packOf(i,b)),full(i),pst(i)]})})}return['По коробам',['Короб / сыр','Партия','Место','Дата упаковки','Датаматрикс полностью','Результат'],R,[13,10,9,16,52,58]]}
+function blocks(){const R=[],d=x=>/^\d\d\.\d\d\.\d{4}$/.test(x)?{d:x.slice(0,6)+x.slice(8)}:x;for(const b of filled()){const a=inBox(b.id),v=verdict(b);if(R.length)R.push({c:[]});R.push({k:v[0],box:1,c:['КОРОБ',num(b.unk?a[0].rd&&a[0].rd.b||'':b.batch),b.unk?'?':num(b.sn),d(packBox(b)),b.unk?(b.pend?'этикетка не прочитана: '+b.pend:'этикетка не найдена'):full(b),`Сыров: ${a.length} из ${b.qty}. ${boxRes(b)}`]});a.forEach((i,n)=>{R.push({k:packSt(i)[0],c:[`Сыр ${n+1}`,num(batchOf(i,b)),'',d(packOf(i,b)),full(i),pst(i)]})})}return['По коробам',['Короб / сыр','Партия','Место','Дата упаковки','Датаматрикс полностью','Результат'],R,[13,10,9,16,52,58]]}
 // Отдельная таблица только с кодами
 $('dcs').onclick=()=>{const t=tables().find(t=>t[0]=='Коды датаматрикс');dl(`kody_${stamp()}.csv`,csv([t[1],...t[2].map(r=>r.c)]),'text/csv')};
 // XLSX без сторонних библиотек: несколько листов, фильтры, закреплённая шапка, цвет итога
@@ -197,8 +199,8 @@ const js=s=>new Promise((y,n)=>{const e=document.createElement('script');e.src=s
 const U=f=>new URL('lib/'+f,location.href).href;let T;
 // Несколько потоков чтения кодов
 const WN=Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-1));
-async function eng(){if(Z)return Z;const W=[],wait=new Map();let id=0,k=0;for(let i=0;i<WN;i++){const w=new Worker('lib/scan-worker.js?6');w.onmessage=e=>{const f=wait.get(e.data.id);wait.delete(e.data.id);f&&f(e.data)};w.onerror=e=>{for(const f of wait.values())f({r:[],err:e.message||'worker'});wait.clear()};W.push(w)}
- return Z={read:(d,opt,pre)=>new Promise(y=>{const n=++id;wait.set(n,o=>{if(o.err)console.error(o.err);y(o.r)});W[k++%WN].postMessage({id:n,w:d.width,h:d.height,buf:d.data.buffer,opt,pre},[d.data.buffer])}),size:()=>wait.size}}
+async function eng(){if(Z)return Z;const W=[],wait=new Map();let id=0,k=0;for(let i=0;i<WN;i++){const w=new Worker('lib/scan-worker.js?7');w.onmessage=e=>{const f=wait.get(e.data.id);wait.delete(e.data.id);f&&f(e.data)};w.onerror=e=>{for(const f of wait.values())f({r:[],err:e.message||'worker'});wait.clear()};W.push(w)}
+ return Z={read:(d,opt,pre,quad)=>new Promise(y=>{const n=++id;wait.set(n,o=>{if(o.err)console.error(o.err);y(o.r)});W[k++%WN].postMessage({id:n,w:d.width,h:d.height,buf:d.data.buffer,opt,pre,quad},[d.data.buffer])}),size:()=>wait.size}}
 const TN=(navigator.hardwareConcurrency||2)>3?2:1;
 async function ocr(n){T=T||[];if(!T[n])T[n]=(async()=>{await js('lib/tesseract.min.js');return Tesseract.createWorker('eng',1,{workerPath:U('worker.min.js'),corePath:U(''),langPath:U('').replace(/\/$/,''),workerBlobURL:false})})();return T[n]}
 // Печать на упаковке стоит слева от датаматрикса: две даты, под ними партия. Участок берём в системе координат самого кода, поэтому поворот фото не мешает.
@@ -206,13 +208,23 @@ function cut(im,q,u0,u1,v0,v1,z){const c=document.createElement('canvas');c.widt
  x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.imageSmoothingQuality='high';x.setTransform(a,b,e,f,-(a*q[0].x+e*q[0].y)-u0*z,-(b*q[0].x+f*q[0].y)-v0*z);x.drawImage(im,0,0);return c}
 function gray(c,lo){const x=c.getContext('2d'),d=x.getImageData(0,0,c.width,c.height),p=d.data,h=new Uint32Array(256);for(let i=0;i<p.length;i+=4){const g=(p[i]*.6+p[i+1]*.4)|0;p[i]=g;h[g]++}const n=p.length/4;let a=0,k=0;while(k<n*.01)k+=h[a++];let b=255;k=0;while(k<n*.3)k+=h[b--];b=Math.max(b,a+10);
  for(let i=0;i<p.length;i+=4){const g=Math.max(0,Math.min(255,(p[i]-a)/(b-a)*255*lo));p[i]=p[i+1]=p[i+2]=g;p[i+3]=255}x.putImageData(d,0,0);return c}
-const vote=a=>{const n={};let w='';for(const x of a)if(x&&(n[x]=(n[x]||0)+1)>1&&!w)w=x;return w};
-async function readPrint(im,q,n){const t=await ocr(n),B=[],D=[];for(const[z,lo]of[[170,1],[130,1.15],[220,1]]){
- await t.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789'});let r=(await t.recognize(gray(cut(im,q,-1.62,-.55,.5,1.08,z),lo))).data.text.match(/\d+/g);B.push(r&&r.length==1?nz(r[0]):'');
- await t.setParameters({tessedit_pageseg_mode:'6',tessedit_char_whitelist:'0123456789.'});r=(await t.recognize(gray(cut(im,q,-1.62,-.1,-1.12,.5,z),lo))).data.text.split('\n').map(l=>l.replace(/\s/g,'').match(/(\d\d)\.?(\d\d)\.?(\d\d)$/)).filter(m=>m&&+m[1]&&+m[1]<32&&+m[2]&&+m[2]<13).map(m=>m.slice(1).join('.'));
- const ex=r.pop()||'',pk=r.pop()||'',mk=r.pop()||'',okp=pk&&iso(pk)<iso(ex);D.push({ex,pk:okp?pk:'',mk:okp&&mk&&iso(mk)<=iso(pk)?mk:''});window.DBG&&console.log('ocr',z,B.at(-1),mk,pk,ex);
- if(B.length==2&&B[0]&&B[0]==B[1]&&D[0].ex&&['ex','pk','mk'].every(k=>D[0][k]==D[1][k]))break}
- const g=B.filter(Boolean),b=vote(B)||g[0]||'',al=[...new Set(g)],v=k=>vote(D.map(d=>d[k]));return{b,u:!(g.length>1&&al.length==1),alt:al.join(', '),mk:v('mk'),pk:v('pk'),ex:v('ex')}}
+// Выравнивание фона: делим на местный уровень белого, тень и складки плёнки пропадают
+function flat(c,lo){const x=c.getContext('2d'),W=c.width,H=c.height,d=x.getImageData(0,0,W,H),p=d.data,g=new Float32Array(W*H);for(let i=0;i<g.length;i++)g[i]=p[i*4]*.6+p[i*4+1]*.4;const r=Math.round(H*.28),t=new Float32Array(W*H),B=new Float32Array(W*H);
+ const mx=(a,o,st,n,m,nx)=>{for(let l=0;l<m;l++){const b=l*nx,Q=[];let h=0;for(let i=0;i<n+r;i++){if(i<n){const v=a[b+i*st];while(Q.length>h&&a[b+Q[Q.length-1]*st]<=v)Q.pop();Q.push(i)}const j=i-r;if(j>=0){while(Q[h]<j-r)h++;o[b+j*st]=a[b+Q[h]*st]}}}};mx(g,t,1,W,H,W);mx(t,B,W,H,W,1);
+ for(let i=0;i<g.length;i++)g[i]/=Math.max(20,B[i]);const s=Float32Array.from(g).sort(),lo0=s[s.length*.02|0],hi=s[s.length*.75|0];for(let i=0;i<g.length;i++){const k=Math.max(0,Math.min(255,(g[i]-lo0)/Math.max(.08,hi-lo0)*255*lo));p[i*4]=p[i*4+1]=p[i*4+2]=k;p[i*4+3]=255}x.putImageData(d,0,0);return c}
+// Каждая строка печати стоит на своём месте относительно кода: изготовлен, упакован, годен до, партия. Читаем их по отдельности и голосуем.
+const LN={ex:[-1.6,-.2,-.08,.46],pk:[-1.6,-.2,-.61,-.08],mk:[-1.6,-.2,-1.13,-.6],b:[-1.62,-.55,.5,1.08]},PASS=[[130,flat,1.1],[220,gray,1],[100,flat,1],[130,gray,1.15],[170,flat,1],[170,gray,1]];
+async function readPrint(im,q,n){const t=await ocr(n),o={};await t.setParameters({tessedit_pageseg_mode:'7',tessedit_char_whitelist:'0123456789.'});
+ for(const f in LN){const c={},all=[];let r=0;for(const[z,fn,lo]of PASS){r++;const D=(await t.recognize(fn(cut(im,q,...LN[f],z),lo))).data;let v='';
+   if(f=='b'){const m=D.text.match(/\d+/g),w=D.words&&D.words[0];if(m&&m.length==1&&w){const x=w.bbox.x0/z-1.62,k=(w.bbox.x1-w.bbox.x0)/z/m[0].length;
+     // Номер всегда начинается у левого края. Если первая цифра потеряна, чтение неполное и в счёт не идёт.
+     if(m[0].length>1&&x<-1.21&&k>.1&&k<.23)v=nz(m[0])}}
+   else{const m=D.text.replace(/\s/g,'').match(/(\d\d)\.?(\d\d)\.?(\d\d)$/);if(m&&+m[1]&&+m[1]<32&&+m[2]&&+m[2]<13)v=m.slice(1).join('.')}
+   if(v){c[v]=(c[v]||0)+1;all.push(v)}if(r==2&&c[v]==2)break;if(f=='mk'&&r==3&&!all.length)break}
+  const e=Object.entries(c).sort((x,y)=>y[1]-x[1]),a=e[0]?e[0][1]:0,b=e[1]?e[1][1]:0;o[f]={v:e[0]?e[0][0]:'',ok:a>=2&&(!b||a>=2*b+1),alt:e.map(x=>x[0]).join(', ')};window.DBG&&console.log('ocr',f,JSON.stringify(c))}
+ // Даты должны идти по порядку: изготовлен, упакован, годен до. Что не сходится, не берём.
+ const ex=o.ex.ok?o.ex.v:'',day=d=>Date.UTC(2000+ +d.slice(6),d.slice(3,5)-1,d.slice(0,2))/864e5;let pk=o.pk.ok?o.pk.v:'',mk=o.mk.ok?o.mk.v:'';if(pk&&ex&&(day(pk)>=day(ex)||day(ex)-day(pk)>800))pk='';const to=pk||ex;if(mk&&(!to||day(mk)>day(to)||day(to)-day(mk)>(pk?200:800)))mk='';
+ return{b:o.b.v,u:!o.b.ok,alt:o.b.alt,mk,pk,ex}}
 function shot(im,m){const c=document.createElement('canvas'),x=c.getContext('2d');if(!m){const k=320/Math.max(im.width,im.height);c.width=im.width*k;c.height=im.height*k;x.drawImage(im,0,0,c.width,c.height)}
  else{const w=m.r*6,k=320/w;c.width=c.height=320;x.fillStyle='#777';x.fillRect(0,0,320,320);x.drawImage(im,m.x-w/2,m.y-w/2,w,w,0,0,320,320);x.strokeStyle='#e0261c';x.lineWidth=5;const r=m.r*k*.95;x.strokeRect(160-r,160-r,2*r,2*r)}return c.toDataURL('image/jpeg',.75)}
 const mid=q=>({x:(q[0].x+q[2].x)/2,y:(q[0].y+q[2].y)/2,r:Math.hypot(q[0].x-q[2].x,q[0].y-q[2].y)/2}),near=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)<Math.max(a.r,b.r)*.9;
@@ -240,6 +252,10 @@ async function scan(file,rect){const z=await eng(),big=await createImageBitmap(f
  // Второй заход для плохих мест: другие масштабы, контраст, повороты
  for(const g of G){const r=g.m.r*k*1.5,X=Math.max(0,g.m.x*k-r),Y=Math.max(0,g.m.y*k-r),w=Math.min(2*r,W-X),h=Math.min(2*r,H2-Y),an=Math.atan2(g.q[1].y-g.q[0].y,g.q[1].x-g.q[0].x);for(const px of[110,160,230,330])for(const flt of['','contrast(1.8)','blur(1px) contrast(1.6)','contrast(2.4) brightness(.75)','contrast(2) brightness(1.3)'])for(const rot of[0,-an,-an+.14])await go(X,Y,w,h,px/(g.m.r*k*1.41),{flt,rot});for(const px of[110,160,230,330])for(const pre of['o','O','co','cO','so'])await go(X,Y,w,h,px/(g.m.r*k*1.41),{pre})}
  if(G.length){await all();G=groups()}
+ // Третий заход: код виден, но плёнка изогнута. Собираем его по клеткам.
+ for(const g of G.slice(0,6)){const R=g.m.r*2,X=Math.max(0,Math.floor(g.m.x-R)),Y=Math.max(0,Math.floor(g.m.y-R)),w=Math.min(im.width-X,Math.ceil(2*R)),h=Math.min(im.height-Y,Math.ceil(2*R)),s=Math.min(1,700/Math.max(w,h));c.width=Math.round(w*s);c.height=Math.round(h*s);x.drawImage(im,X,Y,w,h,0,0,c.width,c.height);
+  const r=(await z.read(x.getImageData(0,0,c.width,c.height),{},null,g.q.map(p=>({x:(p.x-X)*s,y:(p.y-Y)*s}))))[0],v=r&&parse(r.text);if(v&&!v.err){const q=r.q.map(p=>({x:p.x/s+X,y:p.y/s+Y}));out[v.box?v.box.id:v.item.key]={t:r.text,a:g.m.r*k,r:v,q,sq:1}}}
+ if(G.length)G=groups();
  const none=()=>!Object.keys(out).length;
  // Ничего не прочитано: крупнее, а этикетку короба можно взять и с линейного штрихкода, там те же данные
  if(none()||G.length&&!Object.values(out).some(p=>p.r.box)){for(const s of[1,1.5,2])for(const rot of[0,Math.PI/2,.12,-.12])await go(0,0,W,H2,s,{fm:['Code128'],rot});await all()}
