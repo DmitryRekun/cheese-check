@@ -1,0 +1,6 @@
+{
+  "name": "cheese-check",
+  "private": true,
+  "scripts": {"test": "node tests/privacy.js && node --test tests/unit.test.js && node tests/site.js"},
+  "devDependencies": {"playwright-core": "^1.49.0"}
+}

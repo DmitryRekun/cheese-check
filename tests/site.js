@@ -1,0 +1,24 @@
+// Открываем сайт в настоящем браузере и проходим путь пользователя на выдуманных кодах
+const {chromium} = require('playwright-core'), http = require('http'), fs = require('fs'), path = require('path'), eq = require('node:assert/strict'), D = require('./demo.js');
+const root = path.join(__dirname, '..'), MIME = {js: 'text/javascript', html: 'text/html; charset=utf-8', css: 'text/css', wasm: 'application/wasm', woff2: 'font/woff2'};
+const srv = http.createServer((q, r) => { const p = path.join(root, q.url == '/' ? 'index.html' : decodeURIComponent(q.url.split('?')[0])); if (!p.startsWith(root) || !fs.existsSync(p)) { r.writeHead(404); return r.end(); } r.setHeader('content-type', MIME[p.split('.').pop()] || 'application/octet-stream'); r.end(fs.readFileSync(p)); });
+(async () => {
+  await new Promise(y => srv.listen(0, y)); const url = `http://localhost:${srv.address().port}/`;
+  const b = await chromium.launch(process.env.CHROME ? {executablePath: process.env.CHROME, args: ['--no-sandbox']} : {channel: 'chrome', args: ['--no-sandbox']});
+  const p = await (await b.newContext({acceptDownloads: true, viewport: {width: 390, height: 800}})).newPage(), errs = [], out = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() == 'error' && errs.push(m.text())); p.on('request', r => { if (!r.url().startsWith(url) && !/^(blob|data):/.test(r.url())) out.push(r.url()); if (r.method() != 'GET') out.push(r.method()); });
+  const rows = () => p.$$eval('#tb tr', e => e.map(x => x.innerText.replace(/\s+/g, ' ').trim())), has = async (re, t) => { for (let i = 0; i < 50; i++) { if ((await rows()).some(x => re.test(x))) return; await p.waitForTimeout(100); } throw new Error(`${t}: ${(await rows()).join(' | ')}`); };
+  const pack = (n, I, c, t) => D.msg([D.box(n), ...I.map(s => D.cheese(s))], c, t), A = D.serials(1), B = D.serials(2), ref = [...A.map(s => `101;12;01${D.CHEESE}21${s}93aB3x`), ...B.map(s => `101;90;01${D.CHEESE}21${s}93aB3x`)].join('\n');
+  await p.goto(url); eq.match(await p.textContent('#ver'), /Версия \d+/);
+  const v = (await p.textContent('#ver')).match(/\d+/)[0]; for (const s of await p.$$eval('script[src],link[rel=stylesheet]', e => e.map(x => x.getAttribute('src') || x.getAttribute('href')))) eq.ok(s.endsWith('?' + v), `у ${s} номер версии не ${v}: у людей останется старый файл`);
+  eq.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'на телефоне страница шире экрана');
+  // Без лога, затем со списком вложений: чужой сыр должен найтись
+  await p.click('#txd summary'); await p.fill('#tx', D.msg([D.box(60), D.box(2)], 'П101 первый паллет') + pack(12, A, 'П101 короб первого паллета', '11:16') + pack(90, [...B.slice(0, 7), A[0]], 'П101 короб', '11:17'));
+  await p.click('#tb1'); await has(/^12 101 8 из 8 .*нужен лог/, 'короб без лога'); await has(/^90 101 8 из 8 Ошибок: 1 Повтор/, 'повтор кода');
+  await p.fill('#ref', ref); await p.click('#rb'); await has(/^12 101 8 из 8 Сходится/, 'верный короб'); await has(/^90 101 8 из 8 Ошибок: 1 По логу место 12/, 'чужой сыр');
+  const [d] = await Promise.all([p.waitForEvent('download'), p.click('#copy')]); const f = await d.path(); eq.equal(fs.readFileSync(f).subarray(0, 2).toString(), 'PK', 'отчёт Excel');
+  await p.reload(); await has(/^12 101/, 'результаты после обновления страницы');
+  eq.deepEqual(errs, [], 'ошибки на странице'); eq.deepEqual(out, [], 'обращения наружу');
+  eq.equal(await p.evaluate(() => fetch('https://example.com/').then(() => 'прошло', () => 'запрещено')), 'запрещено');
+  await b.close(); srv.close(); console.log('Сайт работает, наружу не обращается');
+})().catch(e => { console.error(e.message); process.exit(1); });

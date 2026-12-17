@@ -1,0 +1,38 @@
+const test = require('node:test'), eq = require('node:assert/strict');
+const Codes = require('../codes.js'), TextIn = require('../textin.js'), D = require('./demo.js');
+const read = t => TextIn.parse(t, Codes.parse);
+
+test('код короба: партия, место и количество', () => {
+  const b = Codes.parse(D.box(136)).box; eq.deepEqual([b.batch, b.sn, b.qty, b.made], ['101', '136', 8, '270110']);
+});
+test('код сыра, в том числе со скобками и разделителем', () => {
+  eq.equal(Codes.parse(D.cheese('Abc12XyZ')).item.s, 'Abc12XyZ');
+  eq.equal(Codes.parse(`01${D.CHEESE}21Abc12XyZ\x1d93aB3x`).item.s, 'Abc12XyZ');
+  eq.equal(Codes.parse(`(01)${D.CHEESE}(21)Abc12XyZ(93)aB3x`).item.s, 'Abc12XyZ');
+});
+test('испорченные коды не принимаются', () => {
+  for (const t of ['привет', D.cheese('Abc12XyZ').slice(0, 20), D.box(136).slice(0, 34), D.cheese('Abc12XyZ').replace(D.CHEESE, D.CHEESE.slice(0, 13) + (+D.CHEESE[13] + 1) % 10)]) eq.ok(Codes.parse(t).err, t);
+});
+test('паллет и короб из сообщений сканера', () => {
+  const r = read(D.msg([D.box(145), D.box(2)], 'П101 первый паллет(144 короба)') + D.msg([D.box(136), ...D.serials(1).map(s => D.cheese(s))], 'П101 короб первого паллета', '11:16'));
+  eq.equal(r.bad.length, 0); eq.equal(r.blocks.length, 2);
+  eq.deepEqual([r.blocks[0].pal.lo, r.blocks[0].pal.hi, r.blocks[0].pal.no], [2, 145, 1]);
+  eq.deepEqual([r.blocks[1].bx[0].sn, r.blocks[1].it.length], ['136', 8]);
+  eq.deepEqual(r.blocks.flatMap(b => b.warn), []);
+});
+test('код короба может идти после сыров, переносы Windows не мешают', () => {
+  const r = read(D.msg([...D.serials(1).map(s => D.cheese(s)), D.box(288)]).replace(/\n/g, '\r\n')); eq.deepEqual([r.blocks.length, r.blocks[0].bx[0].sn, r.blocks[0].it.length], [1, '288', 8]);
+});
+test('коды без заголовков: сыры идут за своим коробом', () => {
+  const r = read([D.box(1), ...D.serials(1).map(s => D.cheese(s)), D.box(2), ...D.serials(2).map(s => D.cheese(s))].join('\n')); eq.deepEqual(r.blocks.map(b => [b.bx[0].sn, b.it.length]), [['1', 8], ['2', 8]]);
+});
+test('расхождения подписи и кодов видны', () => {
+  const w = t => read(t).blocks.flatMap(b => b.warn).join(' ');
+  eq.match(w(D.msg([D.box(136), D.cheese('Abc12XyZ')], 'П102 короб')), /партия 102, а в коде 101/);
+  eq.match(w(D.msg([D.box(145), D.box(2)], 'П101 первый паллет(80 коробов)')), /коробов 80, а по номерам 144/);
+  eq.match(w(D.msg([D.box(145), D.box(2)], 'П101 первый паллет') + D.msg([D.box(200), D.cheese('Abc12XyZ')], 'П101 короб первого паллета')), /не входит/);
+  eq.match(w(D.msg([D.cheese('Abc12XyZ')])), /нет кода короба/);
+});
+test('нераспознанная строка названа по номеру', () => {
+  const r = read(`${D.line(D.box(1))}\n${D.line(D.cheese('Abc12XyZ').slice(0, 20))}`); eq.equal(r.bad[0].n, 2);
+});

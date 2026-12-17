@@ -1,0 +1,22 @@
+name: Проверки
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22}
+      - run: npm install --no-audit --no-fund
+      - name: Нет данных заказчика
+        run: node tests/privacy.js
+      - name: Разбор кодов и сообщений
+        run: node --test tests/unit.test.js
+      - name: Сайт в браузере
+        run: node tests/site.js
