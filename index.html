@@ -6,15 +6,17 @@
 <title>Сверка коробов и сыров</title>
 <meta name="description" content="Сверка маркировки коробов и упаковок сыра по фотографиям: датаматрикс, партия, даты.">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?15">
+<link rel="stylesheet" href="style.css?16">
 </head><body>
-<header><div class="w"><h1>Сверка коробов и сыров</h1><p id="ver">Версия 15</p>
+<header><div class="w"><h1>Сверка коробов и сыров</h1><p id="ver">Версия 16</p>
 <fieldset id="mode"><legend>Что сделать с фотографиями</legend>
 <label><input type="radio" name="m" value="check" checked><span><b>Проверить короба.</b> Найдёт сыры, которые лежат не в своём коробе. Фото в порядке съёмки. Можно загрузить всё сразу: короб и его сыры, несколько коробов подряд, границы паллет.</span></label>
 <label><input type="radio" name="m" value="sort"><span><b>Разложить сыры.</b> Для упаковок, которые уже достали из коробов. Фото в любом порядке. Подскажет, куда положить каждую, но не проверит, где она лежит сейчас.</span></label></fieldset>
 <div id="lb"><input type="file" id="lg" accept=".log,.txt" multiple><label class="btn" for="lg">Загрузить логи (.log, .txt)</label><p id="ls"></p></div>
 <input type="file" id="ph" accept="image/*" multiple><label id="drop" for="ph"><b>Загрузить фотографии</b><span>Выберите сразу много или перетащите сюда</span></label>
 <div id="bar" hidden><i></i></div><p id="msg" role="status" aria-live="polite"></p>
+<details id="txd"><summary>Вставить коды текстом</summary><label for="tx">Скопируйте сообщения со сканера и вставьте сюда целиком. Имена, время и подписи убирать не нужно.</label>
+<textarea id="tx" rows="7" autocapitalize="off" spellcheck="false" placeholder="[DATAMATRIX (GS1)]: код короба&#10;[DATAMATRIX (GS1)]: код сыра&#10;[DATAMATRIX (GS1)]: код сыра"></textarea><ul id="tp" aria-live="polite"></ul><button class="k" id="tb1" disabled>Проверить коды</button></details>
 <details><summary>Ввести код сканером</summary><form id="f"><input type="text" id="code" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Код DataMatrix" placeholder="Код короба, затем коды сыров"><button class="k">Добавить</button></form>
 </details><button id="undo">Отменить последнее</button></div></header>
 <section id="uns" hidden><div class="w"><h2>Не уверен, проверьте: <span id="uc"></span></h2><p>Эти места прочитать не удалось, в подсчёт они не вошли. Откройте фото, впишите код или замените снимок: раскладка пересчитается сама.</p><ul id="ul"></ul></div></section>
@@ -33,4 +35,4 @@
 <form id="ed"><p class="mute" id="df"></p><p id="dw" class="warn"></p><label for="dx"><b>Датаматрикс короба или сыра</b></label><textarea id="dx" rows="3" autocapitalize="off" spellcheck="false" placeholder="Считайте сканером или вставьте. Каждый код с новой строки"></textarea><p id="dp"></p>
 <p><b>Или этикетка короба без кода</b></p><div class="row two"><input type="text" id="db" inputmode="numeric" placeholder="Партия" aria-label="Партия"><input type="text" id="ds" inputmode="numeric" placeholder="Номер места" aria-label="Номер места"></div>
 <div class="row"><button class="k">Сохранить и пересчитать</button><input type="file" id="rp" accept="image/*"><label class="btn" for="rp">Заменить фото</label></div><p id="dm" role="status" aria-live="polite"></p><button type="button" class="k" id="dn" hidden>Следующее непрочитанное</button></form></div></dialog>
-<script src="lines.js?15"></script><script src="group.js?15"></script><script src="app.js?15"></script></body></html>
+<script src="lines.js?16"></script><script src="group.js?16"></script><script src="textin.js?16"></script><script src="app.js?16"></script></body></html>
