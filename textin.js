@@ -2,9 +2,9 @@
 // Одна отправка сканера (заголовок «BarcodeScanners History») это либо границы паллета (два короба), либо короб и его сыры.
 const TextIn = (() => {
   const ORD = [['перв', 1], ['втор', 2], ['трет', 3], ['четв', 4], ['пят', 5], ['шест', 6], ['седьм', 7], ['восьм', 8], ['девят', 9], ['десят', 10]];
-  // Подпись: «П123 короб первого паллета», «П123 четвертый паллет(84 короба)»
+  // Подпись: «П123 короб первого паллета», «П123 четвертый паллет(84 короба)». Номер партии за число коробов не считается
   function caption(t) {
-    const l = t.toLowerCase().replace(/ё/g, 'е'), b = l.match(/(?:^|[\s,;(])п(?:артия|арт)?\.?\s*№?\s*0*(\d{2,4})(?!\d)/), o = ORD.find(([r]) => l.includes(r)), d = l.match(/пал+ет\D{0,4}(\d{1,2})(?!\d)/), k = l.match(/(\d+)\s*короб/);
+    const l = t.toLowerCase().replace(/ё/g, 'е'), b = l.match(/(?:^|[\s,;(])п(?:артия|арт)?\.?\s*№?\s*0*(\d{2,4})(?!\d)/), o = ORD.find(([r]) => l.includes(r)), d = l.match(/пал+ет\D{0,4}(\d{1,2})(?!\d)/), k = (b ? l.replace(b[0], ' ') : l).match(/(\d+)\s*короб/);
     return {text: t, batch: b ? b[1] : '', pal: o ? o[1] : d ? +d[1] : 0, n: k ? +k[1] : 0, box: /короб/.test(l) && !k, isPal: /пал+ет/.test(l)};
   }
   function parse(text, read) {
@@ -51,7 +51,11 @@ const TextIn = (() => {
       if (o.pal) { const n = o.pal.hi - o.pal.lo + 1; if (k && k.n && k.n != n) o.warn.push(`В подписи коробов ${k.n}, а по номерам ${n}`); }
       else if (o.it.length) {
         const same = pals.filter(p => p.batch == b.batch && p.g == b.g), p = same.find(p => +b.sn >= p.lo && +b.sn <= p.hi);
-        if (same.length && !p) o.warn.push(`Место ${b.sn} не входит ни в один из присланных паллетов`); else if (p && k && k.pal && p.no && k.pal != p.no) o.warn.push(`По подписи паллет ${k.pal}, а место ${b.sn} входит в паллет ${p.no}`);
+        if (same.length && !p) {
+          // Паллет из подписи не прислан: место должно стоять между соседними присланными паллетами
+          const N = k && k.pal; if (!N || same.some(q => q.no == N)) o.warn.push(`Место ${b.sn} не входит ни в один из присланных паллетов`);
+          else if (same.some(q => q.no && (q.no < N ? +b.sn <= q.hi : +b.sn >= q.lo))) o.warn.push(`По подписи паллет ${N}, а место ${b.sn} не стоит между соседними присланными паллетами`);
+        } else if (p && k && k.pal && p.no && k.pal != p.no) o.warn.push(`По подписи паллет ${k.pal}, а место ${b.sn} входит в паллет ${p.no}`);
       } else if (k && k.box) o.warn.push('В подписи короб, но кодов сыров нет');
     }
     return {blocks: out, bad};
