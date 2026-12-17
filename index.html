@@ -6,9 +6,9 @@
 <title>Сверка коробов и сыров</title>
 <meta name="description" content="Сверка маркировки коробов и упаковок сыра по фотографиям: датаматрикс, партия, даты.">
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?18">
+<link rel="stylesheet" href="style.css?19">
 </head><body>
-<header><div class="w"><h1>Сверка коробов и сыров</h1><p id="ver">Версия 18</p>
+<header><div class="w"><h1>Сверка коробов и сыров</h1><p id="ver">Версия 19</p>
 <fieldset id="mode"><legend>Что сделать с фотографиями</legend>
 <label><input type="radio" name="m" value="check" checked><span><b>Проверить короба.</b> Найдёт сыры, которые лежат не в своём коробе. Фото в порядке съёмки. Можно загрузить всё сразу: короб и его сыры, несколько коробов подряд, границы паллет.</span></label>
 <label><input type="radio" name="m" value="sort"><span><b>Разложить сыры.</b> Для упаковок, которые уже достали из коробов. Фото в любом порядке. Подскажет, куда положить каждую, но не проверит, где она лежит сейчас.</span></label></fieldset>
@@ -23,7 +23,9 @@
 <section id="pool" hidden><div class="w"><h2>Куда класть упаковки</h2><p id="pn"></p><table><thead><tr><th>Упаковка</th><th>Прочитано</th><th>Куда</th></tr></thead><tbody id="pt"></tbody></table></div></section>
 <section id="one"><div class="w"><h2 id="bt"></h2><p id="look"></p><p id="bdm" class="dm"></p><button id="lph" hidden>Открыть фото этикетки</button><h3>Что проверено</h3><ul id="chk"></ul><div id="altb" class="row" style="margin:14px 0" hidden><button id="alt1"></button><button id="alt2"></button></div><form id="fix" hidden><input type="text" id="fb" inputmode="numeric" placeholder="Партия" aria-label="Партия"><input type="text" id="fs" inputmode="numeric" placeholder="Номер места" aria-label="Номер места"><button class="k">Сохранить этикетку</button></form><h3>Упаковки</h3><div id="slots"></div><div class="row" style="margin-bottom:14px"><button id="allp">На всех упаковках партия совпала</button></div><div id="det"></div></div></section>
 <section id="list"><div class="w"><h2>Все короба</h2><p id="sum"></p><p id="lp"></p><label class="row" style="min-height:44px"><input type="checkbox" id="only" style="width:22px;height:22px">Показать только проблемные</label>
-<table><thead><tr><th>Место</th><th>Партия</th><th>Упаковок</th><th>Результат</th></tr></thead><tbody id="tb"></tbody></table><div style="height:16px"></div>
+<table><thead><tr><th>Место</th><th>Партия</th><th>Упаковок</th><th>Результат</th></tr></thead><tbody id="tb"></tbody></table>
+<details id="lone" hidden><summary>Короба без сыров: <span id="lc"></span></summary><p class="mute">Ничто не говорит о потере: обычно это крайние короба паллетов.</p><p id="ll"></p></details>
+<div id="pals" hidden><h3>Паллеты</h3><table><thead><tr><th>Партия</th><th>Паллет</th><th>Места (коробов)</th><th>Проверенный короб</th></tr></thead><tbody id="palt"></tbody></table></div><div style="height:16px"></div>
 <div class="row"><button class="k" id="copy">Скачать отчёт Excel</button><button id="csv">Скачать CSV</button><button id="clr">Очистить короба</button><button id="clg">Удалить лог</button></div><p id="cm" role="status" class="mute" style="margin-top:8px"></p></div></section>
 <section id="codes" hidden><div class="w"><h2>Короба и их сыры</h2><p id="cn"></p><div class="row" style="margin-bottom:12px"><button id="dcs">Скачать коды CSV</button></div>
 <div id="cw" tabindex="0" aria-label="Список кодов"><table><thead><tr><th>Вид</th><th>Партия / место</th><th>Упакован</th><th>Датаматрикс полностью</th></tr></thead><tbody id="ct"></tbody></table></div></div></section>
@@ -35,4 +37,4 @@
 <form id="ed"><p class="mute" id="df"></p><p id="dw" class="warn"></p><label for="dx"><b>Датаматрикс короба или сыра</b></label><textarea id="dx" rows="3" autocapitalize="off" spellcheck="false" placeholder="Считайте сканером или вставьте. Каждый код с новой строки"></textarea><p id="dp"></p>
 <p><b>Или этикетка короба без кода</b></p><div class="row two"><input type="text" id="db" inputmode="numeric" placeholder="Партия" aria-label="Партия"><input type="text" id="ds" inputmode="numeric" placeholder="Номер места" aria-label="Номер места"></div>
 <div class="row"><button class="k">Сохранить и пересчитать</button><input type="file" id="rp" accept="image/*"><label class="btn" for="rp">Заменить фото</label></div><p id="dm" role="status" aria-live="polite"></p><button type="button" class="k" id="dn" hidden>Следующее непрочитанное</button></form></div></dialog>
-<script src="codes.js?18"></script><script src="lines.js?18"></script><script src="group.js?18"></script><script src="textin.js?18"></script><script src="app.js?18"></script></body></html>
+<script src="codes.js?19"></script><script src="lines.js?19"></script><script src="group.js?19"></script><script src="textin.js?19"></script><script src="app.js?19"></script></body></html>

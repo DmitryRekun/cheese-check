@@ -16,6 +16,11 @@ const srv = http.createServer((q, r) => { const p = path.join(root, q.url == '/'
   await p.click('#txd summary'); await p.fill('#tx', D.msg([D.box(60), D.box(2)], 'П101 первый паллет') + pack(12, A, 'П101 короб первого паллета', '11:16') + pack(90, [...B.slice(0, 7), A[0]], 'П101 короб', '11:17'));
   await p.click('#tb1'); await has(/^12 101 8 из 8 .*нужен лог/, 'короб без лога'); await has(/^90 101 8 из 8 Ошибок: 1 Повтор/, 'повтор кода');
   await p.fill('#ref', ref); await p.click('#rb'); await has(/^12 101 8 из 8 Сходится/, 'верный короб'); await has(/^90 101 8 из 8 Ошибок: 1 По логу место 12/, 'чужой сыр');
+  // Границы паллета без сыров уходят в свёрнутый список, короб с нечитаемой строкой остаётся в таблице
+  await p.fill('#tx', D.msg([D.box(146), D.box(289)], 'П101 второй паллет', '11:20') + pack(280, D.serials(3), 'П101 короб второго паллета', '11:21')); await p.click('#tb1');
+  eq.equal((await rows()).some(x => /^146 /.test(x)), false, 'граница паллета в таблице'); eq.match(await p.textContent('#lc'), /^4$/); eq.match(await p.textContent('#palt'), /146–289 \(144\)280/);
+  eq.match(await p.textContent('#sum'), /Коробов с сырами: \d+, без сыров: 4\./);
+  await p.fill('#tx', D.msg([D.box(300), D.cheese('Abc12XyZ').slice(0, 20)], 'П101 короб', '11:30')); await p.click('#tb1'); await has(/^300 101 0 из 8 Сыров нет, проверьте/, 'короб без сыров при нечитаемой строке');
   const [d] = await Promise.all([p.waitForEvent('download'), p.click('#copy')]); const f = await d.path(); eq.equal(fs.readFileSync(f).subarray(0, 2).toString(), 'PK', 'отчёт Excel');
   await p.reload(); await has(/^12 101/, 'результаты после обновления страницы');
   eq.deepEqual(errs, [], 'ошибки на странице'); eq.deepEqual(out, [], 'обращения наружу');
