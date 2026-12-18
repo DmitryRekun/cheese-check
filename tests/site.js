@@ -1,7 +1,7 @@
 // Открываем сайт в настоящем браузере и проходим путь пользователя на выдуманных кодах
 const {chromium} = require('playwright-core'), http = require('http'), fs = require('fs'), path = require('path'), eq = require('node:assert/strict'), D = require('./demo.js');
 const root = path.join(__dirname, '..'), MIME = {js: 'text/javascript', html: 'text/html; charset=utf-8', css: 'text/css', wasm: 'application/wasm', woff2: 'font/woff2'};
-const srv = http.createServer((q, r) => { const p = path.join(root, q.url == '/' ? 'index.html' : decodeURIComponent(q.url.split('?')[0])); if (!p.startsWith(root) || !fs.existsSync(p)) { r.writeHead(404); return r.end(); } r.setHeader('content-type', MIME[p.split('.').pop()] || 'application/octet-stream'); r.end(fs.readFileSync(p)); });
+const srv = http.createServer((q, r) => { const p = path.join(root, q.url.split('?')[0] == '/' ? 'index.html' : decodeURIComponent(q.url.split('?')[0])); if (!p.startsWith(root) || !fs.existsSync(p)) { r.writeHead(404); return r.end(); } r.setHeader('content-type', MIME[p.split('.').pop()] || 'application/octet-stream'); r.end(fs.readFileSync(p)); });
 (async () => {
   await new Promise(y => srv.listen(0, y)); const url = `http://localhost:${srv.address().port}/`;
   const b = await chromium.launch(process.env.CHROME ? {executablePath: process.env.CHROME, args: ['--no-sandbox']} : {channel: 'chrome', args: ['--no-sandbox']});
@@ -12,6 +12,13 @@ const srv = http.createServer((q, r) => { const p = path.join(root, q.url == '/'
   await p.goto(url); eq.match(await p.textContent('#ver'), /Версия \d+/);
   const v = (await p.textContent('#ver')).match(/\d+/)[0]; for (const s of await p.$$eval('script[src],link[rel=stylesheet]', e => e.map(x => x.getAttribute('src') || x.getAttribute('href')))) eq.ok(s.endsWith('?' + v), `у ${s} номер версии не ${v}: у людей останется старый файл`);
   eq.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'на телефоне страница шире экрана');
+  // Плашка версии: номер в version.json тот же, что на странице; если вышла новая, просим обновить
+  eq.equal(JSON.parse(fs.readFileSync(path.join(root, 'version.json'), 'utf8')).version, +v, 'в version.json другой номер версии');
+  await p.waitForFunction(v => document.getElementById('upd')?.innerText.trim() == 'Версия ' + v, v);
+  await p.route(/version\.json/, r => r.fulfill({contentType: 'application/json', body: JSON.stringify({version: +v + 2})})); await p.reload();
+  await p.waitForFunction(() => /Доступна новая/.test(document.getElementById('upd')?.innerText)); eq.match(await p.innerText('#upd'), new RegExp(`^Версия ${v}\\. Доступна новая версия ${+v + 2}\\s+Пожалуйста, обновите страницу\\.\\s+Обновить$`));
+  eq.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'плашка шире экрана телефона');
+  await Promise.all([p.waitForURL(u => new URL(u).searchParams.get('v') == String(+v + 2)), p.click('#upd button')]); await p.unroute(/version\.json/); await p.goto(url);
   // Без лога, затем со списком вложений: чужой сыр должен найтись
   await p.click('#txd summary'); await p.fill('#tx', D.msg([D.box(60), D.box(2)], 'П101 первый паллет') + pack(12, A, 'П101 короб первого паллета', '11:16') + pack(90, [...B.slice(0, 7), A[0]], 'П101 короб', '11:17'));
   await p.click('#tb1'); await has(/^12 101 8 из 8 .*нужен лог/, 'короб без лога'); await has(/^90 101 8 из 8 Ошибок: 1 Повтор/, 'повтор кода');
