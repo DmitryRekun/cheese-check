@@ -1,5 +1,5 @@
 const test = require('node:test'), eq = require('node:assert/strict');
-const Codes = require('../codes.js'), TextIn = require('../textin.js'), D = require('./demo.js');
+const Codes = require('../codes.js'), TextIn = require('../textin.js'), LineLog = require('../lines.js'), D = require('./demo.js');
 const read = t => TextIn.parse(t, Codes.parse);
 
 test('код короба: партия, место и количество', () => {
@@ -43,4 +43,11 @@ test('номер партии в подписи не число коробов',
 });
 test('нераспознанная строка названа по номеру', () => {
   const r = read(`${D.line(D.box(1))}\n${D.line(D.cheese('Abc12XyZ').slice(0, 20))}`); eq.equal(r.bad[0].n, 2);
+});
+test('лог партии: где лежат сыры не в годных коробах', () => {
+  const [b] = LineLog.parse(D.log({12: D.serials(1), 13: D.serials(2)}, {5: D.serials(3), 6: D.serials(4)}, D.serials(5, 3)));
+  const at = s => { const i = b.codes.indexOf(s); return b.sn[i] ? 'место ' + b.sn[i] : (b.wh[i] || []).join(''); };
+  eq.equal(b.batch, '101'); eq.equal(b.boxes, 2);
+  eq.equal(at(D.serials(1)[0]), 'место 12'); eq.equal(at(D.serials(2)[7]), 'место 13');
+  eq.equal(at(D.serials(3)[0]), 'w5'); eq.equal(at(D.serials(4)[3]), 'w6'); eq.equal(at(D.serials(5, 3)[2]), 'q0');
 });

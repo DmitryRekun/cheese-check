@@ -1,21 +1,24 @@
 // Логи линии. Читает два вида файлов:
 //  1) готовый .log партии (записи NEW RECORD и раздел qboxPallet);
 //  2) суточный .txt с событиями камер и датчиков (CamBuffer, PLC, CamBox), из него состав коробов восстанавливается теми же правилами, что и в .log.
+// Кроме годных коробов запоминается, где остальные сыры (wh: номер кода -> [вид, номер]):
+//  w брак по весу, c брак камеры этикетки, a аннулированный короб, q ещё на линии, когда лог выгружен.
 const LineLog = (() => {
   const PLC = {'Somic inlet sensor': 'inlet', 'Box left Somic': 'left', 'Box on scale': 'scale', 'Reject by weight': 'rejw', 'Push from printer': 'push', 'Packer reset request': 'reset', 'Reject by box cam': 'rejcam'};
   const KD = {204: 'inlet', 206: 'left', 207: 'scale', 201: 'rejw', 202: 'push', 209: 'reset'};
   const nz = s => s.replace(/^0+(?=.)/, '');
   const sec = t => Date.UTC(+t.slice(0, 4), t.slice(5, 7) - 1, +t.slice(8, 10), +t.slice(11, 13), +t.slice(14, 16), +t.slice(17, 19)) / 1000 + (+('0.' + (t.slice(20) || '0')) || 0);
   class Batch {
-    constructor(batch) { Object.assign(this, {batch, g: '', codes: [], tm: [], sn: [], lab: {}, ann: [], cam: {}, q: [], n: -4, somic: [], line: [], weight: [], prn: [], skip: 0, last: null, own: new Map(), pal: [], plc: 0, fail: 0}); }
+    constructor(batch) { Object.assign(this, {batch, g: '', codes: [], tm: [], sn: [], lab: {}, ann: [], cam: {}, q: [], n: -4, somic: [], line: [], weight: [], prn: [], skip: 0, last: null, own: new Map(), pal: [], plc: 0, fail: 0, wh: {}, rw: 0}); }
     code(g, s, t) { this.g = this.g || g; this.q.push(this.codes.length); this.codes.push(s); this.tm.push(t); this.sn.push(0); }
     mv(a, b) { if (a.length) b.push(a.shift()); }
+    mark(b, k, n) { for (const i of b.items) this.wh[i] = [k, n]; }
     ev(e) {
       this.plc++;
       if (e == 'inlet') { if (++this.n == 10) { this.n = 0; this.somic.push({items: this.q.splice(0, 10)}); } }
       else if (e == 'left') this.mv(this.somic, this.line);
       else if (e == 'scale') { if (this.skip) this.skip--; else this.mv(this.line, this.weight); }
-      else if (e == 'rejw') { if (this.line.length) { this.line.shift(); this.skip++; } }
+      else if (e == 'rejw') { if (this.line.length) { this.mark(this.line.shift(), 'w', 0); this.skip++; } }
       else if (e == 'push') this.mv(this.weight, this.prn);
       else if (e == 'reset') { this.q = []; this.n = -4; this.somic = []; }
       else if (e == 'rejcam' && this.prn.length) { const b = this.prn.shift(); if (this.last !== null) { this.last++; for (const i of b.items) this.cam[i] = this.last; } }
@@ -33,7 +36,8 @@ const LineLog = (() => {
       this.pal.push(b);
     }
     done() {
-      for (const b of this.pal) if (b.ann) this.ann.push(b.n); else for (const i of b.items) this.sn[i] = b.n;
+      for (const b of this.pal) if (b.ann) { this.ann.push(b.n); this.mark(b, 'a', b.n); } else for (const i of b.items) this.sn[i] = b.n;
+      for (const b of [...this.somic, ...this.line, ...this.weight, ...this.prn]) this.mark(b, 'q', 0);
       return this;
     }
   }
@@ -45,17 +49,28 @@ const LineLog = (() => {
   }
   function pack(b) {
     const boxes = new Set(b.sn); boxes.delete(0);
-    return {k: b.g.slice(1, 13) + '|' + b.batch, g: b.g, batch: b.batch, codes: b.codes, tm: b.tm, sn: b.sn, lab: b.lab, ann: b.ann, cam: b.cam, boxes: boxes.size, d: transit(b), src: b.src || ''};
+    return {k: b.g.slice(1, 13) + '|' + b.batch, g: b.g, batch: b.batch, codes: b.codes, tm: b.tm, sn: b.sn, lab: b.lab, ann: b.ann, cam: b.cam, wh: b.wh, boxes: boxes.size, d: transit(b), src: b.src || ''};
   }
   function* lines(t) { let a = 0; while (a < t.length) { let e = t.indexOf('\n', a); if (e < 0) e = t.length; yield t.slice(a, t[e - 1] == '\r' ? e - 1 : e); a = e + 1; } }
   function ready(t) {
-    let b = null, pal = null, cur = 0, over = null; const idx = new Map();
+    // В конце лога очереди линии: qboxSomic, qboxLine, qboxWeight, qboxPrinter (ещё на линии), qboxErrWeight (брак по весу), qboxErrCamera (брак камеры), qboxPallet (короба)
+    const QK = {qboxErrWeight: 'w', qboxErrCamera: 'c'};
+    let b = null, pal = null, qs = '', cur = 0, sys = 0, ann = 0, over = null; const idx = new Map();
+    const at = v => { let i = idx.get(v.slice(18, 26)); if (i == null && b) { b.codes.push(v.slice(18, 26)); b.tm.push(0); b.sn.push(0); i = b.codes.length - 1; idx.set(v.slice(18, 26), i); } return i; };
     for (const l of lines(t)) {
-      if (l.includes('===== qboxPallet')) { pal = true; over = []; cur = 0; continue; }
-      if (pal) {
-        const v = l.slice(l.lastIndexOf(' | ') + 3).replace(/\x1d/g, ''), m = v.match(/^sysn=\d+, sscc=01\d{14}11\d{6}10(\d{4})370010?21?(\d*)/);
-        if (v.startsWith('sysn=')) { const c = v.match(/sscc=(\d+)/); cur = c ? +c[1].slice(-5) : 0; if (cur && v.includes('ANNULLED')) { b.ann.push(cur); cur = 0; } }
-        else if (cur && /^01\d{14}21/.test(v)) { const i = idx.get(v.slice(18, 26)); if (i != null) over.push([i, cur]); else if (b) { b.codes.push(v.slice(18, 26)); b.tm.push(0); b.sn.push(0); over.push([b.codes.length - 1, cur]); } }
+      const h = l.match(/===== (qbox\w+)/);
+      if (h) { if (!qs && b) b.wh = {}; qs = h[1]; if (qs == 'qboxPallet') { pal = true; over = []; } cur = sys = ann = 0; continue; }
+      if (qs) {
+        const v = l.slice(l.lastIndexOf(' | ') + 3).replace(/\x1d/g, '');
+        if (v.startsWith('sysn=')) {
+          sys = +(v.match(/^sysn=(\d+)/) || [0, 0])[1];
+          if (qs == 'qboxPallet') { const c = v.match(/sscc=(\d+)/); cur = c ? +c[1].slice(-5) : 0; ann = 0; if (cur && v.includes('ANNULLED')) { b.ann.push(cur); ann = cur; cur = 0; } }
+        }
+        else if (b && /^01\d{14}21/.test(v)) {
+          const i = at(v);
+          if (qs == 'qboxPallet') { if (cur) over.push([i, cur]); else if (ann) b.wh[i] = ['a', ann]; }
+          else b.wh[i] = [QK[qs] || 'q', QK[qs] ? sys : 0];
+        }
         continue;
       }
       const m = l.match(/NEW RECORD\. KD=(\d+), DTS=(\S+ [\d:.]+), TEXT=(.*), TP/); if (!m) continue;
