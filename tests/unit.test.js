@@ -49,5 +49,5 @@ test('лог партии: где лежат сыры не в годных ко�
   const at = s => { const i = b.codes.indexOf(s); return b.sn[i] ? 'место ' + b.sn[i] : (b.wh[i] || []).join(''); };
   eq.equal(b.batch, '101'); eq.equal(b.boxes, 2);
   eq.equal(at(D.serials(1)[0]), 'место 12'); eq.equal(at(D.serials(2)[7]), 'место 13');
-  eq.equal(at(D.serials(3)[0]), 'w5'); eq.equal(at(D.serials(4)[3]), 'w6'); eq.equal(at(D.serials(5, 3)[2]), 'q0');
+  eq.equal(at(D.serials(3)[0]), 'w5'); eq.equal(b.ct[b.codes.indexOf(D.serials(3)[0])], 'aB3x'); eq.equal(Codes.parse(D.cheese('Abc12XyZ')).item.ct, 'aB3x'); eq.equal(at(D.serials(4)[3]), 'w6'); eq.equal(at(D.serials(5, 3)[2]), 'q0');
 });
