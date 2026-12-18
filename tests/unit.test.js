@@ -49,5 +49,11 @@ test('лог партии: где лежат сыры не в годных ко�
   const at = s => { const i = b.codes.indexOf(s); return b.sn[i] ? 'место ' + b.sn[i] : (b.wh[i] || []).join(''); };
   eq.equal(b.batch, '101'); eq.equal(b.boxes, 2);
   eq.equal(at(D.serials(1)[0]), 'место 12'); eq.equal(at(D.serials(2)[7]), 'место 13');
-  eq.equal(at(D.serials(3)[0]), 'w5'); eq.equal(b.ct[b.codes.indexOf(D.serials(3)[0])], 'aB3x'); eq.equal(Codes.parse(D.cheese('Abc12XyZ')).item.ct, 'aB3x'); eq.equal(at(D.serials(4)[3]), 'w6'); eq.equal(at(D.serials(5, 3)[2]), 'q0');
+  eq.equal(at(D.serials(3)[0]), 'w5qboxErrWeight'); eq.equal(b.ct[b.codes.indexOf(D.serials(3)[0])], 'aB3x'); eq.equal(Codes.parse(D.cheese('Abc12XyZ')).item.ct, 'aB3x'); eq.equal(at(D.serials(4)[3]), 'w6qboxErrWeight'); eq.equal(at(D.serials(5, 3)[2]), 'q9qboxSomic');
+});
+test('лог партии: сыры, сброшенные из сомика, и код в двух местах', () => {
+  const R = D.serials(6), [b] = LineLog.parse(D.log({12: D.serials(1)}, {5: [...D.serials(3).slice(0, 7), D.serials(1)[0]]}, [], {424: R}));
+  const i = s => b.codes.lastIndexOf(s);
+  eq.deepEqual(b.wh[i(R[0])], ['r', 424, 'sreset_codes']); eq.equal(b.sn[i(D.serials(1)[0])], 12);
+  eq.deepEqual(b.wx[i(D.serials(1)[0])].map(w => w[0]).sort(), ['p', 'w']);
 });

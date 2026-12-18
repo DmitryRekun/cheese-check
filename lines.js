@@ -2,7 +2,9 @@
 //  1) готовый .log партии (записи NEW RECORD и раздел qboxPallet);
 //  2) суточный .txt с событиями камер и датчиков (CamBuffer, PLC, CamBox), из него состав коробов восстанавливается теми же правилами, что и в .log.
 // Кроме годных коробов запоминается, где остальные сыры (wh: номер кода -> [вид, номер]):
-//  w брак по весу, c брак камеры этикетки, a аннулированный короб, q ещё на линии, когда лог выгружен.
+//  w брак по весу, c брак камеры этикетки, a аннулированный короб, r сброс упаковщика (сыры достали из сомика, раздел sreset_codes), q ещё на линии, когда лог выгружен.
+// Третий элемент: раздел готового лога, где найден код. У сброшенных номер это короб в сомике, куда сыр попал до сброса.
+// wx: коды, которые в конце лога стоят больше чем в одном месте (короб p или очередь), со всеми местами.
 const LineLog = (() => {
   const PLC = {'Somic inlet sensor': 'inlet', 'Box left Somic': 'left', 'Box on scale': 'scale', 'Reject by weight': 'rejw', 'Push from printer': 'push', 'Packer reset request': 'reset', 'Reject by box cam': 'rejcam'};
   const KD = {204: 'inlet', 206: 'left', 207: 'scale', 201: 'rejw', 202: 'push', 209: 'reset'};
@@ -20,7 +22,7 @@ const LineLog = (() => {
       else if (e == 'scale') { if (this.skip) this.skip--; else this.mv(this.line, this.weight); }
       else if (e == 'rejw') { if (this.line.length) { this.mark(this.line.shift(), 'w', 0); this.skip++; } }
       else if (e == 'push') this.mv(this.weight, this.prn);
-      else if (e == 'reset') { this.q = []; this.n = -4; this.somic = []; }
+      else if (e == 'reset') { for (const i of this.q) this.wh[i] = ['r', 0]; for (const b of this.somic) this.mark(b, 'r', 0); this.q = []; this.n = -4; this.somic = []; }
       else if (e == 'rejcam' && this.prn.length) { const b = this.prn.shift(); if (this.last !== null) { this.last++; for (const i of b.items) this.cam[i] = this.last; } }
     }
     // Номера коробов идут подряд: если камера пропустила этикетку, номер принадлежит следующему коробу в очереди
@@ -49,16 +51,16 @@ const LineLog = (() => {
   }
   function pack(b) {
     const boxes = new Set(b.sn); boxes.delete(0);
-    return {k: b.g.slice(1, 13) + '|' + b.batch, g: b.g, batch: b.batch, codes: b.codes, ct: b.ct, tm: b.tm, sn: b.sn, lab: b.lab, ann: b.ann, cam: b.cam, wh: b.wh, boxes: boxes.size, d: transit(b), src: b.src || ''};
+    return {k: b.g.slice(1, 13) + '|' + b.batch, g: b.g, batch: b.batch, codes: b.codes, ct: b.ct, tm: b.tm, sn: b.sn, lab: b.lab, ann: b.ann, cam: b.cam, wh: b.wh, wx: b.wx || {}, boxes: boxes.size, d: transit(b), src: b.src || ''};
   }
   function* lines(t) { let a = 0; while (a < t.length) { let e = t.indexOf('\n', a); if (e < 0) e = t.length; yield t.slice(a, t[e - 1] == '\r' ? e - 1 : e); a = e + 1; } }
   function ready(t) {
     // В конце лога очереди линии: qboxSomic, qboxLine, qboxWeight, qboxPrinter (ещё на линии), qboxErrWeight (брак по весу), qboxErrCamera (брак камеры), qboxPallet (короба)
     const QK = {qboxErrWeight: 'w', qboxErrCamera: 'c'};
-    let b = null, pal = null, qs = '', cur = 0, sys = 0, ann = 0, over = null; const idx = new Map();
+    let b = null, pal = null, qs = '', cur = 0, sys = 0, ann = 0, over = null, vb = 0; const idx = new Map(), vb1 = {}, all = {}, put = (i, w) => (all[i] = all[i] || []).push(w);
     const at = v => { let i = idx.get(v.slice(18, 26)); if (i == null && b) { b.codes.push(v.slice(18, 26)); b.ct.push(v.slice(26, 28) == '93' ? v.slice(28, 32) : ''); b.tm.push(0); b.sn.push(0); i = b.codes.length - 1; idx.set(v.slice(18, 26), i); } return i; };
     for (const l of lines(t)) {
-      const h = l.match(/===== (qbox\w+)/);
+      const h = l.match(/===== (qbox\w+|sreset_codes)/);
       if (h) { if (!qs && b) b.wh = {}; qs = h[1]; if (qs == 'qboxPallet') { pal = true; over = []; } cur = sys = ann = 0; continue; }
       if (qs) {
         const v = l.slice(l.lastIndexOf(' | ') + 3).replace(/\x1d/g, '');
@@ -68,17 +70,21 @@ const LineLog = (() => {
         }
         else if (b && /^01\d{14}21/.test(v)) {
           const i = at(v);
-          if (qs == 'qboxPallet') { if (cur) over.push([i, cur]); else if (ann) b.wh[i] = ['a', ann]; }
-          else b.wh[i] = [QK[qs] || 'q', QK[qs] ? sys : 0];
+          if (qs == 'qboxPallet') { if (cur) { over.push([i, cur]); put(i, ['p', cur, qs]); } else if (ann) put(i, b.wh[i] = ['a', ann, qs]); }
+          else put(i, b.wh[i] = qs == 'sreset_codes' ? ['r', vb1[i] || 0, qs] : [QK[qs] || 'q', sys, qs]);
         }
         continue;
       }
+      // Состав коробов в сомике: «new vbox in qboxSomic. sysn=N», следом его коды. Запоминаем первый короб каждого кода
+      const n = l.indexOf('new vbox in qboxSomic'); if (n > 0) { vb = +(l.match(/sysn=(\d+)/) || [0, 0])[1]; continue; }
+      if (vb) { const v = l.slice(l.lastIndexOf(' | ') + 3).replace(/\x1d/g, ''); if (/^01\d{14}21/.test(v)) { const i = idx.get(v.slice(18, 26)); if (i != null && !(i in vb1)) vb1[i] = vb; continue; } vb = 0; }
       const m = l.match(/NEW RECORD\. KD=(\d+), DTS=(\S+ [\d:.]+), TEXT=(.*), TP/); if (!m) continue;
       b = b || new Batch(''); const v = m[3].replace(/\x1d/g, '');
       if (m[1] == '7') { const c = v.match(/^01(\d{14})21(.{8})93(.{0,4})/); if (c) { b.code(c[1], c[2], sec(m[2]), c[3]); idx.set(c[2], b.codes.length - 1); } }
       else if (m[1] == '23') { const c = v.match(/^01\d{14}11\d{6}10(\d{4})37\d{4}21(\d{5})$/); if (c) { b.batch = b.batch || nz(c[1]); b.box(+c[2], sec(m[2])); } }
       else if (KD[m[1]]) b.ev(KD[m[1]]);
     }
+    if (b) { b.wx = {}; for (const i in all) if (all[i].length > 1) b.wx[i] = all[i]; }
     if (!b || !b.batch) return [];
     b.ann = []; if (over) { for (const [i, n] of over) b.sn[i] = n; const L = t.slice(t.lastIndexOf('===== qboxPallet')).replace(/\x1d/g, ''); b.ann = [...L.matchAll(/sscc=\d*?(\d{5}), ANNULLED/g)].map(m => +m[1]); } else b.done();
     return [pack(b)];

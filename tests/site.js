@@ -24,12 +24,16 @@ const srv = http.createServer((q, r) => { const p = path.join(root, q.url == '/'
   // Сыры без кода короба ищутся в логе: брак по весу находится по номеру в логе
   await p.setInputFiles('#lg', {name: 'demo.log', mimeType: 'text/plain', buffer: Buffer.from(D.log({12: A, 90: B}, {5: D.serials(4)}))}); await p.waitForFunction(() => /Лог прочитан/.test(document.getElementById('msg').textContent));
   await p.fill('#tx', D.msg(D.serials(4).map(s => D.cheese(s)), 'П101 брак по весу коробка 1', '11:40')); await p.waitForTimeout(100);
-  eq.match(await p.innerText('#tp'), /По логу: брак по весу \(№5 в логе\), партия 101: 8 из 8\. Состав совпадает/); eq.doesNotMatch(await p.innerText('#tp'), /нет кода короба/);
+  eq.match(await p.innerText('#tp'), /По логу: брак по весу \(№5, раздел qboxErrWeight\), партия 101: 8 из 8\. Состав совпадает/); eq.doesNotMatch(await p.innerText('#tp'), /нет кода короба/);
   await p.fill('#tx', D.msg([...D.serials(4).slice(0, 7), A[0]].map(s => D.cheese(s)), 'П101 брак по весу', '11:41')); await p.waitForTimeout(100);
   eq.match(await p.innerText('#tp'), /Сыры из разных мест линии.*В подписи брак, а по логу в годных коробах: 1/s);
   await p.fill('#tx', D.msg(D.serials(4).map(s => D.cheese(s)), 'П101 брак по весу коробка 1', '11:40')); await p.waitForTimeout(100); eq.match(await p.innerText('#tp'), /Коды совпадают с логом целиком/);
   await p.fill('#tx', D.msg(D.serials(4).map((s, i) => i ? D.cheese(s) : D.cheese(s).replace('aB3x', 'aB3y')), 'П101 брак по весу коробка 1', '11:40')); await p.waitForTimeout(100); eq.match(await p.innerText('#tp'), /Код записан в логе иначе \(не совпадает криптохвост\): 1/); eq.doesNotMatch(await p.innerText('#tp'), /Состав совпадает/);
-  await p.fill('#tx', D.msg(D.serials(4).map(s => D.cheese(s)), 'П101 брак по весу коробка 1', '11:40')); await p.click('#tb1'); await has(/^брак 101 8 из 8 Брак по весу \(№5 в логе\), партия 101, состав совпадает/, 'брак по весу в таблице');
+  await p.fill('#tx', D.msg(D.serials(4).map(s => D.cheese(s)), 'П101 брак по весу коробка 1', '11:40')); await p.click('#tb1'); await has(/^брак 101 8 из 8 Брак по весу \(№5, раздел qboxErrWeight\), партия 101, состав совпадает/, 'брак по весу в таблице');
+  // Сыры, которые достали из сомика при сбросе упаковщика
+  await p.setInputFiles('#lg', {name: 'demo2.log', mimeType: 'text/plain', buffer: Buffer.from(D.log({12: A, 90: B}, {5: D.serials(4)}, [], {424: D.serials(6)}))}); await p.waitForFunction(() => /Лог прочитан\. demo2/.test(document.getElementById('msg').textContent));
+  await p.fill('#tx', D.msg(D.serials(6).map(s => D.cheese(s)), 'Достали из сомика п 101 короб 1', '11:50')); await p.waitForTimeout(100);
+  eq.match(await p.innerText('#tp'), /достали из сомика \(короб №424 в сомике, раздел sreset_codes\), партия 101: 8 из 8\. Состав совпадает/); await p.click('#tb1'); await has(/^сомик 101 8 из 8 Сброс упаковщика/, 'сомик в таблице');
   const [d] = await Promise.all([p.waitForEvent('download'), p.click('#copy')]); const f = await d.path(); eq.equal(fs.readFileSync(f).subarray(0, 2).toString(), 'PK', 'отчёт Excel');
   await p.reload(); await has(/^12 101/, 'результаты после обновления страницы');
   eq.deepEqual(errs, [], 'ошибки на странице'); eq.deepEqual(out, [], 'обращения наружу');
