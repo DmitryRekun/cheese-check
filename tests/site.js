@@ -41,6 +41,13 @@ const srv = http.createServer((q, r) => { const p = path.join(root, q.url.split(
   await p.setInputFiles('#lg', {name: 'demo2.log', mimeType: 'text/plain', buffer: Buffer.from(D.log({12: A, 90: B}, {5: D.serials(4)}, [], {424: D.serials(6)}))}); await p.waitForFunction(() => /Лог прочитан\. demo2/.test(document.getElementById('msg').textContent));
   await p.fill('#tx', D.msg(D.serials(6).map(s => D.cheese(s)), 'Достали из сомика п 101 короб 1', '11:50')); await p.waitForTimeout(100);
   eq.match(await p.innerText('#tp'), /достали из сомика \(короб №424 в сомике, раздел sreset_codes\), партия 101: 8 из 8\. Состав совпадает/); await p.click('#tb1'); await has(/^сомик 101 8 из 8 Сброс упаковщика/, 'сомик в таблице');
+  // Второй лог той же партии, где те же сыры в других коробах: предупреждение и выбор лога
+  await p.evaluate(() => document.getElementById('msg').textContent = '');
+  await p.setInputFiles('#lg', {name: 'demo3.log', mimeType: 'text/plain', buffer: Buffer.from(D.log({13: A, 91: B}, {5: D.serials(4)}, [], {424: D.serials(6)}))}); await p.waitForFunction(() => /Лог прочитан/.test(document.getElementById('msg').textContent));
+  eq.match(await p.innerText('#ls'), /Партия 101: логи расходятся\. В «demo3\.log» 16 сыров записаны в другие короба\. Сверка идёт по «demo2\.log»/);
+  await p.click('#ls button[data-src="demo3.log"]'); await p.waitForFunction(() => /сверка теперь по логу demo3\.log/.test(document.getElementById('msg').textContent));
+  eq.match(await p.innerText('#ls'), /Сверка идёт по «demo3\.log»/); await has(/^12 101 8 из 8 Такого короба нет в логе По логу место 13: 8/, 'после выбора другого лога сыры по логу в коробе 13');
+  await p.click('#ls button[data-src="demo2.log"]'); await has(/^12 101 8 из 8 Сходится/, 'вернулись к первому логу');
   const [d] = await Promise.all([p.waitForEvent('download'), p.click('#copy')]); const f = await d.path(); eq.equal(fs.readFileSync(f).subarray(0, 2).toString(), 'PK', 'отчёт Excel');
   await p.reload(); await has(/^12 101/, 'результаты после обновления страницы');
   eq.deepEqual(errs, [], 'ошибки на странице'); eq.deepEqual(out, [], 'обращения наружу');

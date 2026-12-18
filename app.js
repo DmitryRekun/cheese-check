@@ -11,7 +11,20 @@ const pdb=f=>new Promise((y,n)=>{const r=indexedDB.open('cheese-photos',1);r.onu
 let LOGS=new Map(),REF={},REFN=0,SEQ=new Map(),FM=new Map();
 const idb=f=>new Promise((y,n)=>{const r=indexedDB.open('cheese-logs',1);r.onupgradeneeded=()=>r.result.createObjectStore('b',{keyPath:'k'});r.onerror=()=>n(r.error);r.onsuccess=()=>{const t=r.result.transaction('b','readwrite'),q=f(t.objectStore('b'));t.oncomplete=()=>{y(q&&q.result);r.result.close()};t.onerror=()=>n(t.error)}});
 function reindex(){REF={};SEQ=new Map();FM.clear();for(const b of LOGS.values())b.codes.forEach((c,i)=>{const k=b.g+c;SEQ.set(k,[b,i]);if(b.sn[i])REF[k]=b.batch+'|'+b.sn[i]});REFN=Object.keys(REF).length}
-async function addLogs(B){for(const b of B){const o=LOGS.get(b.k);if(!o||b.boxes>=o.boxes)LOGS.set(b.k,b)}reindex();try{await idb(st=>{for(const b of B)if(LOGS.get(b.k)===b)st.put(b)})}catch(e){console.error(e);return false}return true}
+// Два лога одной партии. Расхождение: сыр в обоих логах лежит в годном коробе, но в разных. Если таких нет (например, более поздняя выгрузка того же дня), берётся тот, где коробов больше. Если сыры записаны в разные короба,
+// сверка идёт по прежнему логу, другой хранится в ALT, а над таблицей предупреждение и выбор. В базе запасной лог лежит под ключом «партия#файл».
+const ALT=new Map();
+function logDiff(a,b){const M=x=>{const m=new Map();x.codes.forEach((c,i)=>{if(x.sn[i]||!m.has(c))m.set(c,x.sn[i]||0)});return m},A=M(a),B=M(b);let n=0;for(const[c,v]of B)if(v&&A.get(c)&&A.get(c)!=v)n++;return n}
+const altKey=b=>b.k+'#'+b.src;
+async function addLogs(B){const put=[],del=[];for(const b of B){const o=LOGS.get(b.k),al=ALT.get(b.k)||[];
+  if(!o||o.src&&o.src==b.src){LOGS.set(b.k,b);put.push(b);continue}
+  if(al.some(x=>x.src==b.src)){al.splice(al.findIndex(x=>x.src==b.src),1,b);put.push({...b,k:altKey(b),real:b.k});continue}
+  const d=logDiff(o,b);b.diff=d;if(!d){if(b.boxes>=o.boxes){LOGS.set(b.k,b);put.push(b)}continue}
+  al.push(b);ALT.set(b.k,al);put.push({...b,k:altKey(b),real:b.k})}
+ reindex();try{await idb(st=>{for(const b of put)st.put(b)})}catch(e){console.error(e);return false}return true}
+// Сверять по другому логу партии
+async function useLog(k,src){const al=ALT.get(k)||[],n=al.findIndex(x=>x.src==src),o=LOGS.get(k);if(n<0||!o)return;const b=al[n];al.splice(n,1,o);o.diff=logDiff(b,o);LOGS.set(k,b);reindex();WHN.clear();
+ try{await idb(st=>{st.delete(altKey(b));st.put(b);st.put({...o,k:altKey(o),real:k})})}catch(e){console.error(e)}if(S.ev.length){snap();replan()}draw();drawText();say(`Партия ${b.batch}: сверка теперь по логу ${b.src}.`)}
 delete S.ref;delete S.refN;delete S.ann;delete S.logs;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){$('cm').textContent='Память браузера заполнена: после обновления страницы последние данные пропадут. Скачайте отчёт.'}},snap=()=>{H.push(JSON.stringify(S));if(H.length>50)H.shift()};
 const body=g=>g.slice(1,13),same=(b,g)=>b.unk||body(b.g)==body(g)||S.pairs[b.g+'|'+g],nm=b=>b.unk?'короб без прочитанной этикетки':`место ${b.sn}, партия ${b.batch}`,dt=d=>d?`${d.slice(4)}.${d.slice(2,4)}.${d.slice(0,2)}`:'';
@@ -155,7 +168,7 @@ function draw(){FM.clear();for(const b of S.boxes)if(b.unk&&b.txt){const r=rej(b
  $('tb').innerHTML=vs.filter(x=>x[1][0]!='none').filter(x=>!$('only').checked||x[1][0]=='bad'||x[1][0]=='warn').sort((p,q)=>(p[1][0]=='none')-(q[1][0]=='none')||p[0].batch.localeCompare(q[0].batch,'ru',{numeric:true})||p[0].sn.localeCompare(q[0].sn,'ru',{numeric:true})).map(([x,v])=>`<tr class="${x.id==S.cur?'cur':''}"><td><button data-b="${esc(x.id)}" aria-label="Открыть место ${esc(x.sn)}">${esc(rej(x)?{r:'сомик',q:'линия',a:'аннулир.'}[rej(x).t]||'брак':x.sn)}</button></td><td>${esc(rej(x)?(SEQ.get(inBox(x.id)[0].key)||[{}])[0].batch||'?':x.batch)}</td><td>${inBox(x.id).length} из ${x.qty}</td><td class="${v[0]}">${esc(v[1])}${why(x,v)}</td></tr>`).join('');
  const ul=S.un;$('uns').hidden=!ul.length;$('uc').textContent=ul.length;$('ul').innerHTML=ul.map((u,n)=>{const b=boxOf(u.box);return`<li>${shots.has(u.id)||urlOf(u.f)?`<button class="th" data-o="${n}" aria-label="Открыть фото ${esc(u.f)}"><img src="${shots.get(u.id)||urlOf(u.f)}" alt=""></button>`:''}<div><b>${esc(u.why)}</b><p>${esc(u.f)}${b?`<br>Короб: ${esc(nm(b))}`:''}</p><p class="mute">${esc(u.tip)}</p><div class="row"><button class="k" data-o="${n}">Открыть и исправить</button><button data-u="${n}">Убрать из списка</button></div></div></li>`}).join('');
  const lm=[...LOGS.values()].sort((x,y)=>x.batch-y.batch),bl=S.boxes.filter(x=>!x.unk&&logOf(x)&&inBox(x.id).length),need=[...new Set(S.boxes.filter(x=>!x.unk).map(x=>x.batch))].sort((x,y)=>x-y),hv=need.filter(x=>S.boxes.some(b=>b.batch==x&&logB(b))),no=need.filter(x=>!hv.includes(x));
- $('ls').innerHTML=(lm.length?`<b>Логи загружены.</b> Партий: ${lm.length} (${lm.slice(0,8).map(b=>esc(b.batch)).join(', ')}${lm.length>8?` и ещё ${lm.length-8}`:''}).`:'<b>Лог не загружен.</b> Товар, партия и количество проверятся, а точный короб нет.')+(lm.length&&no.length?` <b class="warn">Не хватает логов партий: ${no.map(esc).join(', ')}.</b>`:'');
+ $('ls').innerHTML=[...ALT].filter(([,a])=>a.length).map(([k,a])=>{const o=LOGS.get(k);return o?`<span class="warn"><b>Партия ${esc(o.batch)}: логи расходятся.</b> ${a.map(x=>`В «${esc(x.src)}» ${x.diff} сыров записаны в другие короба.`).join(' ')} Сверка идёт по «${esc(o.src)}».</span> ${a.map(x=>`<button class="lk" data-k="${esc(k)}" data-src="${esc(x.src)}">Сверять по «${esc(x.src)}»</button>`).join(' ')}<br>`:''}).join('')+(lm.length?`<b>Логи загружены.</b> Партий: ${lm.length} (${lm.slice(0,8).map(b=>esc(b.batch)).join(', ')}${lm.length>8?` и ещё ${lm.length-8}`:''}).`:'<b>Лог не загружен.</b> Товар, партия и количество проверятся, а точный короб нет.')+(lm.length&&no.length?` <b class="warn">Не хватает логов партий: ${no.map(esc).join(', ')}.</b>`:'');
  $('lp').textContent=lm.length?`Сходятся с логом: ${bl.filter(x=>verdict(x)[1]=='Сходится с логом').length} из ${bl.length} коробов с сырами и логом. Всего годных коробов в логе: ${lm.reduce((n,x)=>n+x.boxes,0)}.`:'';
  $('rm').textContent=REFN?`Упаковок в списке: ${REFN}.`:'Список не загружен';$('undo').disabled=!H.length;save()}
 $('f').onsubmit=e=>{e.preventDefault();const t=$('code').value;if(!t.trim())return;snap();const r=add(t,undefined,undefined,'scan');say(r[1],r[0]?'':'bad');beep(r[0]);$('code').value='';draw();$('code').focus()};
@@ -165,7 +178,8 @@ $('det').onclick=e=>{const a=e.target.dataset.a;if(!a)return;const i=S.items.fin
 $('allp').onclick=()=>{snap();inBox(S.cur).forEach(i=>{if(i.p!=2)i.p=1});draw()};
 $('tb').onclick=$('ll').onclick=$('palt').onclick=e=>{const b=e.target.closest('[data-b]');if(b){S.cur=b.dataset.b;sel=null;say('');draw();$('one').hidden=false;$('bt').scrollIntoView({block:'center'})}};$('only').onchange=draw;
 $('clr').onclick=()=>{snap();S=blank();sel=null;pdb(st=>st.clear()).catch(()=>{});say('Короба и сыры очищены, лог оставлен. Вернуть можно кнопкой «Отменить последнее».');draw();scrollTo(0,0)};
-$('clg').onclick=async()=>{LOGS.clear();reindex();WHN.clear();drawText();try{await idb(st=>st.clear())}catch(e){}say('Логи удалены. Чтобы вернуть, загрузите файлы снова.');draw()};
+$('ls').onclick=e=>{const t=e.target.closest('button[data-src]');if(t)useLog(t.dataset.k,t.dataset.src)};
+$('clg').onclick=async()=>{LOGS.clear();ALT.clear();reindex();WHN.clear();drawText();try{await idb(st=>st.clear())}catch(e){}say('Логи удалены. Чтобы вернуть, загрузите файлы снова.');draw()};
 const pinAll=id=>{for(const i of inBox(id))S.pin[i.key]=id};
 $('alt1').onclick=()=>{snap();boxOf(S.cur).okAlt=1;pinAll(S.cur);draw()};
 $('alt2').onclick=()=>{snap();const b=boxOf(S.cur),o=S.boxes.find(x=>!x.unk&&x.batch==b.batch&&x.sn==b.alt&&body(x.g)==body(b.g));if(!o)return;for(const i of inBox(b.id))i.box=o.id;Object.assign(o,{okAlt:1,alt:b.sn,how:'выбрано вручную'});b.alt='';S.cur=o.id;pinAll(o.id);FM.clear();draw()};
@@ -215,7 +229,7 @@ function xlsx(T){const X=s=>String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,''
  ...sh.map((t,i)=>[`xl/worksheets/sheet${i+1}.xml`,t])])}
 $('copy').onclick=()=>dl(`sverka_${stamp()}.xlsx`,xlsx([blocks(),...tables()]),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
 $('rb').onclick=async()=>{const M=new Map();let bad=0;for(const l of $('ref').value.split('\n')){if(!l.trim())continue;const m=l.match(/^\s*(\w+)[;,\t ]+(\d+)[;,\t ]+(01\d{14}21.+)$/),p=m&&parse(m[3]);if(!p||!p.item){bad++;continue}const g=p.item.g,bt=nz(m[1]),k=body(g)+'|'+bt;if(!M.has(k))M.set(k,{k,g,batch:bt,codes:[],tm:[],sn:[],lab:{},ann:[],cam:{},d:0,src:'список'});const b=M.get(k);b.codes.push(p.item.s);b.tm.push(0);b.sn.push(+m[2])}
- for(const b of M.values()){b.boxes=new Set(b.sn).size;LOGS.delete(b.k)}await addLogs([...M.values()]);draw();$('rm').textContent=`Упаковок в списке: ${[...M.values()].reduce((n,b)=>n+b.codes.length,0)}.`+(bad?` Не распознано строк: ${bad}.`:'')};
+ for(const b of M.values()){b.boxes=new Set(b.sn).size;LOGS.delete(b.k);ALT.delete(b.k)}await addLogs([...M.values()]);draw();$('rm').textContent=`Упаковок в списке: ${[...M.values()].reduce((n,b)=>n+b.codes.length,0)}.`+(bad?` Не распознано строк: ${bad}.`:'')};
 $('lg').onchange=async e=>{const F=[...e.target.files];e.target.value='';if(!F.length)return;const o=[];let keep=true;for(const f of F){say(`Читаю лог ${f.name}…`);await new Promise(r=>setTimeout(r,30));let r;try{const tt=await f.text();if(/\[[^\]\n]{2,40}\]\s*:\s*01\d{14}/.test(tt.slice(0,20000))){$('tx').value+=($('tx').value?'\n':'')+tt;$('txd').open=true;drawText();o.push(`${f.name}: это коды со сканера, они вставлены в поле «Вставить коды текстом»`);continue}r=LineLog.parse(tt)}catch(x){console.error(x);r='файл не удалось прочитать'}
  if(typeof r=='string')o.push(`${f.name}: ${r}`);else if(!r.length)o.push(`${f.name}: это не похоже на лог линии`);else{r.forEach(b=>b.src=f.name);keep=await addLogs(r)&&keep;o.push(`${f.name}: партий ${r.length}, коробов ${r.reduce((n,b)=>n+b.boxes,0)}`)}}
  WHN.clear();if(S.ev.length){snap();replan()}draw();drawText();say('Лог прочитан. '+o.join('; ')+'.'+(keep?'':' Сохранить в браузере не удалось: после обновления страницы загрузите лог снова.'))};
@@ -392,6 +406,6 @@ async function again(file,rect,fresh){if(busy)return;const f=V.f,ev=S.ev.find(e=
 $('rr').onclick=()=>{const x=Math.max(0,-V.x/V.s),y=Math.max(0,-V.y/V.s),w=Math.min(vi.naturalWidth-x,vw.clientWidth/V.s),h=Math.min(vi.naturalHeight-y,vw.clientHeight/V.s);again(files.get(V.f),{x:Math.round(x),y:Math.round(y),w:Math.max(8,Math.floor(w)),h:Math.max(8,Math.floor(h))})};
 $('rp').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)again(f,null,1)};
 draw();
-idb(st=>st.getAll()).then(B=>{for(const b of B||[])LOGS.set(b.k,b);if(LOGS.size){reindex();draw();drawText()}}).catch(()=>{});
+idb(st=>st.getAll()).then(B=>{for(const b of B||[])if(b.real){const x={...b,k:b.real};delete x.real;ALT.set(x.k,(ALT.get(x.k)||[]).concat(x))}else LOGS.set(b.k,b);if(LOGS.size){reindex();draw();drawText()}}).catch(()=>{});
 pdb(st=>st.getAll()).then(A=>{for(const x of A||[])if(!files.has(x.n))setFile(x.n,x.f);if((A||[]).length)draw()}).catch(()=>{});
 }
