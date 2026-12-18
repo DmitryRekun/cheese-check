@@ -61,7 +61,7 @@ const lab=w=>{const[k,n,q]=w,sq=q?`раздел ${q}`:'';if(k=='p')return`кор
 function where(k){const r=REF[k],q=SEQ.get(k);if(!q&&!r)return{t:'none',g:'none',s:'нет в загруженных логах',also:[]};const l=q&&q[0],X=l&&l.wx&&l.wx[q[1]]||[];
  if(r){const[x,y]=r.split('|');return{t:'box',g:r,s:`короб партии ${x}, место ${y}`,n:((logIx()[body(k)+'|'+x]||{})[y]||[]).length,also:X.filter(w=>!(w[0]=='p'&&w[1]==+y)).map(lab)}}
  const w=(l.wh||{})[q[1]];
- if(!w)return l.cam[q[1]]?{t:'c',g:'cam'+l.cam[q[1]],s:`брак камеры этикетки (примерно место ${l.cam[q[1]]})`,also:[]}:{t:'out',g:'out',s:'в логе есть, но ни в одном коробе',also:[]};
+ if(!w)return l.cam[q[1]]?{t:'c',g:'cam'+l.cam[q[1]],s:`брак камеры этикетки (примерно место ${l.cam[q[1]]})`,also:[]}:{t:'out',g:'out',s:l.fin?'в итоговых разделах лога (sreset_codes … qboxPallet) его нет, он есть только в записях линии':'в логе есть, но ни в одном коробе',also:[]};
  const g=l.k+'|'+w.join(''),s=`${lab(w)}, партия ${l.batch}`;if(!WHN.has(l))WHN.set(l,Object.values(l.wh||{}).reduce((m,x)=>(m[x.join('')]=(m[x.join('')]||0)+1,m),{}));return{t:w[0],g,s,n:w[1]?WHN.get(l)[w.join('')]:0,also:X.filter(x=>x.join()!=w.join()).map(lab)}}
 // Код целиком: совпадает ли криптохвост (93) с записанным в логе. null: сравнить не с чем (старый лог или код без хвоста)
 const ctOf=i=>i.ct||((i.raw||'').replace(/\x1d/g,'').match(/^01\d{14}21.{8}93(.{4})/)||[])[1]||'';

@@ -57,3 +57,7 @@ test('лог партии: сыры, сброшенные из сомика, и 
   eq.deepEqual(b.wh[i(R[0])], ['r', 424, 'sreset_codes']); eq.equal(b.sn[i(D.serials(1)[0])], 12);
   eq.deepEqual(b.wx[i(D.serials(1)[0])].map(w => w[0]).sort(), ['p', 'w']);
 });
+test('лог партии: сверка только по итоговым разделам', () => {
+  const t = D.log({12: D.serials(1)}).replace(/(Ab1x00Yz93)aB3x(\r?\n|$)/, '$1zZ9q$2'), [b] = LineLog.parse(t), i = b.codes.lastIndexOf(D.serials(1)[0]);
+  eq.equal(b.ct[i], 'zZ9q', 'криптохвост берётся из раздела qboxPallet'); eq.equal(b.fin[i], 1);
+});
