@@ -5,6 +5,8 @@
 //  w брак по весу, c брак камеры этикетки, a аннулированный короб, r сброс упаковщика (сыры достали из сомика, раздел sreset_codes), q ещё на линии, когда лог выгружен.
 // Третий элемент: раздел готового лога, где найден код. У сброшенных номер это короб в сомике, куда сыр попал до сброса.
 // wx: коды, которые в конце лога стоят больше чем в одном месте (короб p или очередь), со всеми местами.
+// Правило заказчика: сыры ищутся и сверяются только в итоговом блоке после «finish codes» (sreset_codes, очереди, qboxPallet).
+// Поэтому криптохвост берётся из этих разделов, а fin отмечает коды, которые там есть.
 const LineLog = (() => {
   const PLC = {'Somic inlet sensor': 'inlet', 'Box left Somic': 'left', 'Box on scale': 'scale', 'Reject by weight': 'rejw', 'Push from printer': 'push', 'Packer reset request': 'reset', 'Reject by box cam': 'rejcam'};
   const KD = {204: 'inlet', 206: 'left', 207: 'scale', 201: 'rejw', 202: 'push', 209: 'reset'};
@@ -51,14 +53,14 @@ const LineLog = (() => {
   }
   function pack(b) {
     const boxes = new Set(b.sn); boxes.delete(0);
-    return {k: b.g.slice(1, 13) + '|' + b.batch, g: b.g, batch: b.batch, codes: b.codes, ct: b.ct, tm: b.tm, sn: b.sn, lab: b.lab, ann: b.ann, cam: b.cam, wh: b.wh, wx: b.wx || {}, boxes: boxes.size, d: transit(b), src: b.src || ''};
+    return {k: b.g.slice(1, 13) + '|' + b.batch, g: b.g, batch: b.batch, codes: b.codes, ct: b.ct, tm: b.tm, sn: b.sn, lab: b.lab, ann: b.ann, cam: b.cam, wh: b.wh, wx: b.wx || {}, fin: b.fin || null, boxes: boxes.size, d: transit(b), src: b.src || ''};
   }
   function* lines(t) { let a = 0; while (a < t.length) { let e = t.indexOf('\n', a); if (e < 0) e = t.length; yield t.slice(a, t[e - 1] == '\r' ? e - 1 : e); a = e + 1; } }
   function ready(t) {
     // В конце лога очереди линии: qboxSomic, qboxLine, qboxWeight, qboxPrinter (ещё на линии), qboxErrWeight (брак по весу), qboxErrCamera (брак камеры), qboxPallet (короба)
     const QK = {qboxErrWeight: 'w', qboxErrCamera: 'c'};
     let b = null, pal = null, qs = '', cur = 0, sys = 0, ann = 0, over = null, vb = 0; const idx = new Map(), vb1 = {}, all = {}, put = (i, w) => (all[i] = all[i] || []).push(w);
-    const at = v => { let i = idx.get(v.slice(18, 26)); if (i == null && b) { b.codes.push(v.slice(18, 26)); b.ct.push(v.slice(26, 28) == '93' ? v.slice(28, 32) : ''); b.tm.push(0); b.sn.push(0); i = b.codes.length - 1; idx.set(v.slice(18, 26), i); } return i; };
+    const at = v => { let i = idx.get(v.slice(18, 26)); if (i != null && v.slice(26, 28) == '93') b.ct[i] = v.slice(28, 32); if (i == null && b) { b.codes.push(v.slice(18, 26)); b.ct.push(v.slice(26, 28) == '93' ? v.slice(28, 32) : ''); b.tm.push(0); b.sn.push(0); i = b.codes.length - 1; idx.set(v.slice(18, 26), i); } return i; };
     for (const l of lines(t)) {
       const h = l.match(/===== (qbox\w+|sreset_codes)/);
       if (h) { if (!qs && b) b.wh = {}; qs = h[1]; if (qs == 'qboxPallet') { pal = true; over = []; } cur = sys = ann = 0; continue; }
@@ -84,7 +86,7 @@ const LineLog = (() => {
       else if (m[1] == '23') { const c = v.match(/^01\d{14}11\d{6}10(\d{4})37\d{4}21(\d{5})$/); if (c) { b.batch = b.batch || nz(c[1]); b.box(+c[2], sec(m[2])); } }
       else if (KD[m[1]]) b.ev(KD[m[1]]);
     }
-    if (b) { b.wx = {}; for (const i in all) if (all[i].length > 1) b.wx[i] = all[i]; }
+    if (b) { b.wx = {}; for (const i in all) if (all[i].length > 1) b.wx[i] = all[i]; if (qs) { b.fin = {}; for (const i in all) b.fin[i] = 1; } }
     if (!b || !b.batch) return [];
     b.ann = []; if (over) { for (const [i, n] of over) b.sn[i] = n; const L = t.slice(t.lastIndexOf('===== qboxPallet')).replace(/\x1d/g, ''); b.ann = [...L.matchAll(/sscc=\d*?(\d{5}), ANNULLED/g)].map(m => +m[1]); } else b.done();
     return [pack(b)];
