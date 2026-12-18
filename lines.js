@@ -9,8 +9,8 @@ const LineLog = (() => {
   const nz = s => s.replace(/^0+(?=.)/, '');
   const sec = t => Date.UTC(+t.slice(0, 4), t.slice(5, 7) - 1, +t.slice(8, 10), +t.slice(11, 13), +t.slice(14, 16), +t.slice(17, 19)) / 1000 + (+('0.' + (t.slice(20) || '0')) || 0);
   class Batch {
-    constructor(batch) { Object.assign(this, {batch, g: '', codes: [], tm: [], sn: [], lab: {}, ann: [], cam: {}, q: [], n: -4, somic: [], line: [], weight: [], prn: [], skip: 0, last: null, own: new Map(), pal: [], plc: 0, fail: 0, wh: {}, rw: 0}); }
-    code(g, s, t) { this.g = this.g || g; this.q.push(this.codes.length); this.codes.push(s); this.tm.push(t); this.sn.push(0); }
+    constructor(batch) { Object.assign(this, {batch, g: '', codes: [], ct: [], tm: [], sn: [], lab: {}, ann: [], cam: {}, q: [], n: -4, somic: [], line: [], weight: [], prn: [], skip: 0, last: null, own: new Map(), pal: [], plc: 0, fail: 0, wh: {}, rw: 0}); }
+    code(g, s, t, c) { this.g = this.g || g; this.q.push(this.codes.length); this.codes.push(s); this.ct.push(c || ''); this.tm.push(t); this.sn.push(0); }
     mv(a, b) { if (a.length) b.push(a.shift()); }
     mark(b, k, n) { for (const i of b.items) this.wh[i] = [k, n]; }
     ev(e) {
@@ -49,14 +49,14 @@ const LineLog = (() => {
   }
   function pack(b) {
     const boxes = new Set(b.sn); boxes.delete(0);
-    return {k: b.g.slice(1, 13) + '|' + b.batch, g: b.g, batch: b.batch, codes: b.codes, tm: b.tm, sn: b.sn, lab: b.lab, ann: b.ann, cam: b.cam, wh: b.wh, boxes: boxes.size, d: transit(b), src: b.src || ''};
+    return {k: b.g.slice(1, 13) + '|' + b.batch, g: b.g, batch: b.batch, codes: b.codes, ct: b.ct, tm: b.tm, sn: b.sn, lab: b.lab, ann: b.ann, cam: b.cam, wh: b.wh, boxes: boxes.size, d: transit(b), src: b.src || ''};
   }
   function* lines(t) { let a = 0; while (a < t.length) { let e = t.indexOf('\n', a); if (e < 0) e = t.length; yield t.slice(a, t[e - 1] == '\r' ? e - 1 : e); a = e + 1; } }
   function ready(t) {
     // В конце лога очереди линии: qboxSomic, qboxLine, qboxWeight, qboxPrinter (ещё на линии), qboxErrWeight (брак по весу), qboxErrCamera (брак камеры), qboxPallet (короба)
     const QK = {qboxErrWeight: 'w', qboxErrCamera: 'c'};
     let b = null, pal = null, qs = '', cur = 0, sys = 0, ann = 0, over = null; const idx = new Map();
-    const at = v => { let i = idx.get(v.slice(18, 26)); if (i == null && b) { b.codes.push(v.slice(18, 26)); b.tm.push(0); b.sn.push(0); i = b.codes.length - 1; idx.set(v.slice(18, 26), i); } return i; };
+    const at = v => { let i = idx.get(v.slice(18, 26)); if (i == null && b) { b.codes.push(v.slice(18, 26)); b.ct.push(v.slice(26, 28) == '93' ? v.slice(28, 32) : ''); b.tm.push(0); b.sn.push(0); i = b.codes.length - 1; idx.set(v.slice(18, 26), i); } return i; };
     for (const l of lines(t)) {
       const h = l.match(/===== (qbox\w+)/);
       if (h) { if (!qs && b) b.wh = {}; qs = h[1]; if (qs == 'qboxPallet') { pal = true; over = []; } cur = sys = ann = 0; continue; }
@@ -75,7 +75,7 @@ const LineLog = (() => {
       }
       const m = l.match(/NEW RECORD\. KD=(\d+), DTS=(\S+ [\d:.]+), TEXT=(.*), TP/); if (!m) continue;
       b = b || new Batch(''); const v = m[3].replace(/\x1d/g, '');
-      if (m[1] == '7') { const c = v.match(/^01(\d{14})21(.{8})93/); if (c) { b.code(c[1], c[2], sec(m[2])); idx.set(c[2], b.codes.length - 1); } }
+      if (m[1] == '7') { const c = v.match(/^01(\d{14})21(.{8})93(.{0,4})/); if (c) { b.code(c[1], c[2], sec(m[2]), c[3]); idx.set(c[2], b.codes.length - 1); } }
       else if (m[1] == '23') { const c = v.match(/^01\d{14}11\d{6}10(\d{4})37\d{4}21(\d{5})$/); if (c) { b.batch = b.batch || nz(c[1]); b.box(+c[2], sec(m[2])); } }
       else if (KD[m[1]]) b.ev(KD[m[1]]);
     }
@@ -90,7 +90,7 @@ const LineLog = (() => {
       if (src == 'CamBuffer') {
         cams++;
         if (v.startsWith('CurItem')) { const m = v.match(/\|\s*(\d+)\s*\|/); if (m && (!b || b.batch != nz(m[1]))) out.push(b = new Batch(nz(m[1]))); }
-        else if (b) { const c = v.match(/^01(\d{14})21(.{8})\x1d?93/); if (c) b.code(c[1], c[2], sec(l.slice(0, p))); else b.fail++; }
+        else if (b) { const c = v.match(/^01(\d{14})21(.{8})\x1d?93(.{0,4})/); if (c) b.code(c[1], c[2], sec(l.slice(0, p)), c[3]); else b.fail++; }
       } else if (src == 'PLC') { plc++; if (b && PLC[v]) b.ev(PLC[v]); }
       else if (src == 'CamBox' && b) { const c = v.replace(/\x1d/g, '').match(/^01\d{14}11\d{6}10(\d{4})37\d{4}21(\d{5})$/); if (c && nz(c[1]) == b.batch) b.box(+c[2], sec(l.slice(0, p))); }
     }
