@@ -42,6 +42,7 @@ const srv = http.createServer((q, r) => { const p = path.join(root, q.url.split(
   // Коды группами с заголовками: отдельная таблица, где по логу лежит каждый сыр
   await p.fill('#tx', `Сбросы сомика:\nНе уложило в коробку:\n${D.serials(6).slice(0, 2).map(s => D.cheese(s)).join('\n')}\nЛежало в коробке:\n${D.cheese(A[0])}\n`); await p.waitForTimeout(100);
   eq.match(await p.innerText('#tw'), /Где лежат сыры по логу «demo2\.log».*Сбросы сомика.*Не уложило в коробку: 2 шт\..*1\s+\S+\s+сброс упаковщика: достали из сомика \(в сомике был короб sysn=424.*Лежало в коробке: 1 шт\..*3\s+\S+\s+годный короб партии 101, место 12/s);
+  eq.match(await p.innerText('#tw'), /Раздел sreset_codes в логе «demo2\.log»: 8 кодов\. Из присланных \(3\) в нём 2, нет в нём 1.*Лишних в разделе.*: 6\./s);
   eq.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'таблица групп шире экрана телефона');
   await p.fill('#tx', D.msg(D.serials(6).map(s => D.cheese(s)), 'Достали из сомика п 101 короб 1', '11:50')); await p.waitForTimeout(100);
   eq.match(await p.innerText('#tp'), /достали из сомика \(в сомике был короб sysn=424, раздел sreset_codes\), партия 101: 8 из 8\. Состав совпадает/); await p.click('#tb1'); await has(/^сомик 101 8 из 8 Сброс упаковщика/, 'сомик в таблице');
@@ -55,7 +56,7 @@ const srv = http.createServer((q, r) => { const p = path.join(root, q.url.split(
   // Группы с заголовками попадают в отчёт отдельным листом
   await p.fill('#tx', `Сбросы сомика:\nНе уложило в коробку:\n${D.cheese(D.serials(7)[0])}\nЛежало в коробке:\n${D.cheese(A[1])}\n`); await p.click('#tb1'); await p.waitForTimeout(100);
   const [d] = await Promise.all([p.waitForEvent('download'), p.click('#copy')]); const f = await d.path(), X = fs.readFileSync(f); eq.equal(X.subarray(0, 2).toString(), 'PK', 'отчёт Excel');
-  const xs = X.toString(); eq.match(xs, /<sheet name="Где по логу"/); eq.match(xs, /Нет в логе.*Сбросы сомика.*Не уложило в коробку.*Есть в логе.*Лежало в коробке.*годный короб партии 101, место 12/s);
+  const xs = X.toString(); eq.match(xs, /<sheet name="Где по логу"/); eq.match(xs, /Лишний в sreset_codes/); eq.match(xs, /Нет в логе.*Сбросы сомика.*Не уложило в коробку.*Есть в логе.*Лежало в коробке.*годный короб партии 101, место 12/s);
   await p.reload(); await has(/^12 101/, 'результаты после обновления страницы');
   eq.deepEqual(errs, [], 'ошибки на странице'); eq.deepEqual(out, [], 'обращения наружу');
   eq.equal(await p.evaluate(() => fetch('https://example.com/').then(() => 'прошло', () => 'запрещено')), 'запрещено');
