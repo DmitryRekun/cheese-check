@@ -39,6 +39,10 @@ const srv = http.createServer((q, r) => { const p = path.join(root, q.url.split(
   await p.fill('#tx', D.msg(D.serials(4).map(s => D.cheese(s)), 'П101 брак по весу коробка 1', '11:40')); await p.click('#tb1'); await has(/^брак 101 8 из 8 Брак по весу \(раздел qboxErrWeight, sysn=5\), партия 101, состав совпадает/, 'брак по весу в таблице');
   // Сыры, которые достали из сомика при сбросе упаковщика
   await p.setInputFiles('#lg', {name: 'demo2.log', mimeType: 'text/plain', buffer: Buffer.from(D.log({12: A, 90: B}, {5: D.serials(4)}, [], {424: D.serials(6)}))}); await p.waitForFunction(() => /Лог прочитан\. demo2/.test(document.getElementById('msg').textContent));
+  // Коды группами с заголовками: отдельная таблица, где по логу лежит каждый сыр
+  await p.fill('#tx', `Сбросы сомика:\nНе уложило в коробку:\n${D.serials(6).slice(0, 2).map(s => D.cheese(s)).join('\n')}\nЛежало в коробке:\n${D.cheese(A[0])}\n`); await p.waitForTimeout(100);
+  eq.match(await p.innerText('#tw'), /Где лежат сыры по логу «demo2\.log».*Сбросы сомика.*Не уложило в коробку: 2 шт\..*1\s+\S+\s+сброс упаковщика: достали из сомика \(в сомике был короб sysn=424.*Лежало в коробке: 1 шт\..*3\s+\S+\s+годный короб партии 101, место 12/s);
+  eq.equal(await p.evaluate(() => document.documentElement.scrollWidth > innerWidth), false, 'таблица групп шире экрана телефона');
   await p.fill('#tx', D.msg(D.serials(6).map(s => D.cheese(s)), 'Достали из сомика п 101 короб 1', '11:50')); await p.waitForTimeout(100);
   eq.match(await p.innerText('#tp'), /достали из сомика \(в сомике был короб sysn=424, раздел sreset_codes\), партия 101: 8 из 8\. Состав совпадает/); await p.click('#tb1'); await has(/^сомик 101 8 из 8 Сброс упаковщика/, 'сомик в таблице');
   // Второй лог той же партии, где те же сыры в других коробах: предупреждение и выбор лога
