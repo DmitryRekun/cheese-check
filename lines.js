@@ -4,6 +4,7 @@
 // Кроме годных коробов запоминается, где остальные сыры (wh: номер кода -> [вид, номер]):
 //  w брак по весу, c брак камеры этикетки, a аннулированный короб, r сброс упаковщика (сыры достали из сомика, раздел sreset_codes), q ещё на линии, когда лог выгружен.
 // Третий элемент: раздел готового лога, где найден код. У сброшенных номер это короб в сомике, куда сыр попал до сброса.
+// sr: номера кодов из раздела sreset_codes в порядке раздела (null, если итогового блока нет).
 // wx: коды, которые в конце лога стоят больше чем в одном месте (короб p или очередь), со всеми местами.
 // Правило заказчика: сыры ищутся и сверяются только в итоговом блоке после «finish codes» (sreset_codes, очереди, qboxPallet).
 // Поэтому криптохвост берётся из этих разделов, а fin отмечает коды, которые там есть.
@@ -53,7 +54,7 @@ const LineLog = (() => {
   }
   function pack(b) {
     const boxes = new Set(b.sn); boxes.delete(0);
-    return {k: b.g.slice(1, 13) + '|' + b.batch, g: b.g, batch: b.batch, codes: b.codes, ct: b.ct, tm: b.tm, sn: b.sn, lab: b.lab, ann: b.ann, cam: b.cam, wh: b.wh, wx: b.wx || {}, fin: b.fin || null, boxes: boxes.size, d: transit(b), src: b.src || ''};
+    return {k: b.g.slice(1, 13) + '|' + b.batch, g: b.g, batch: b.batch, codes: b.codes, ct: b.ct, tm: b.tm, sn: b.sn, lab: b.lab, ann: b.ann, cam: b.cam, wh: b.wh, wx: b.wx || {}, fin: b.fin || null, sr: b.sr || null, boxes: boxes.size, d: transit(b), src: b.src || ''};
   }
   function* lines(t) { let a = 0; while (a < t.length) { let e = t.indexOf('\n', a); if (e < 0) e = t.length; yield t.slice(a, t[e - 1] == '\r' ? e - 1 : e); a = e + 1; } }
   function ready(t) {
@@ -63,7 +64,7 @@ const LineLog = (() => {
     const at = v => { let i = idx.get(v.slice(18, 26)); if (i != null && v.slice(26, 28) == '93') b.ct[i] = v.slice(28, 32); if (i == null && b) { b.codes.push(v.slice(18, 26)); b.ct.push(v.slice(26, 28) == '93' ? v.slice(28, 32) : ''); b.tm.push(0); b.sn.push(0); i = b.codes.length - 1; idx.set(v.slice(18, 26), i); } return i; };
     for (const l of lines(t)) {
       const h = l.match(/===== (qbox\w+|sreset_codes)/);
-      if (h) { if (!qs && b) b.wh = {}; qs = h[1]; if (qs == 'qboxPallet') { pal = true; over = []; } cur = sys = ann = 0; continue; }
+      if (h) { if (!qs && b) { b.wh = {}; b.sr = []; } qs = h[1]; if (qs == 'qboxPallet') { pal = true; over = []; } cur = sys = ann = 0; continue; }
       if (qs) {
         const v = l.slice(l.lastIndexOf(' | ') + 3).replace(/\x1d/g, '');
         if (v.startsWith('sysn=')) {
@@ -73,7 +74,7 @@ const LineLog = (() => {
         else if (b && /^01\d{14}21/.test(v)) {
           const i = at(v);
           if (qs == 'qboxPallet') { if (cur) { over.push([i, cur]); put(i, ['p', cur, qs]); } else if (ann) put(i, b.wh[i] = ['a', ann, qs]); }
-          else put(i, b.wh[i] = qs == 'sreset_codes' ? ['r', vb1[i] || 0, qs] : [QK[qs] || 'q', sys, qs]);
+          else { put(i, b.wh[i] = qs == 'sreset_codes' ? ['r', vb1[i] || 0, qs] : [QK[qs] || 'q', sys, qs]); if (qs == 'sreset_codes' && !b.sr.includes(i)) b.sr.push(i); }
         }
         continue;
       }
