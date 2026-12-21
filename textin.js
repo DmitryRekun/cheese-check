@@ -9,11 +9,16 @@ const TextIn = (() => {
   }
   function parse(text, read) {
     const R = [], bad = []; let c = null, n = 0;
-    const open = t => { c = {t, seq: [], caps: [], closed: 0}; R.push(c); };
+    const open = t => { c = {t, seq: [], caps: [], closed: 0, hd, sec: hd ? sec : ''}; hd = ''; R.push(c); };
     // Сканер ставит перед местом невидимый разделитель, при копировании он иногда становится переносом строки
     const L = text.replace(/\r/g, '').replace(/(37\d{4})[ \t]*\n[ \t]*(21\d{5})(?=\s|$)/g, '$1 $2').split('\n');
-    for (const raw of L) {
+    // Заголовок группы стоит перед кодами и кончается двоеточием: «Не уложило в коробку:». Два заголовка подряд: раздел и группа в нём
+    const isCode = s => /^\[([^\]]{2,40})\]\s*:?\s*\S/.test(s) || /^(\](d2|C1|Q3))?\(?01\)?\s?\d{6}/.test(s), clean = s => s.replace(/[\u200b-\u200f\ufeff]/g, '').trim();
+    const head = j => { const s = clean(L[j]); if (!/^[^\[\]]{2,80}:$/.test(s) || /^\d{1,2}:\d{2}:?$/.test(s)) return 0; for (let i = j + 1; i < L.length; i++) { const t = clean(L[i]); if (t) return isCode(t) ? 2 : /:$/.test(t) && head(i) ? 1 : 0; } return 0; };
+    let hd = '', sec = '';
+    for (const [j, raw] of L.entries()) {
       n++;
+      const h0 = head(j); if (h0) { const t = clean(raw).slice(0, -1).trim(); if (c && c.seq.length) c.closed = 1; if (h0 == 1) { sec = t; hd = ''; } else hd = t; continue; }
       // «[17/12/2026 11:14] Имя: текст» или «Имя, [17.12.2026 11:14]»
       let s = raw.replace(/[\u200b-\u200f\ufeff]/g, '').trim(), msg = 0; if (!s) continue;
       const p = s.match(/^\[\d{1,4}[./-]\d{1,2}[./-]\d{1,4},?\s+\d{1,2}:\d{2}(?::\d{2})?\]\s*(?:[^:\[]{1,80}:\s*)?/) || s.match(/^[^\[]{1,80},\s*\[\d{1,4}[./-]\d{1,2}[./-]\d{1,4},?\s+\d{1,2}:\d{2}(?::\d{2})?\]\s*/);
@@ -31,7 +36,7 @@ const TextIn = (() => {
     const out = [];
     for (const c of R) {
       if (!c.seq.length && !c.bad) continue;
-      const cap = c.caps.length ? caption(c.caps.join(' ')) : null, bx = c.seq.filter(r => r.box), it = c.seq.filter(r => r.item), mk = (B, I) => { const o = {t: c.t, cap, bx: [], it: [], warn: [], bad: c.bad || 0}; for (const r of B) if (!o.bx.some(x => x.id == r.box.id)) o.bx.push(r.box); for (const r of I) if (o.it.some(x => x.key == r.item.key)) o.warn.push(`Код ${r.item.s} отсканирован дважды, засчитан один раз`); else o.it.push(r.item); out.push(o); return o; };
+      const cap = c.caps.length ? caption(c.caps.join(' ')) : null, bx = c.seq.filter(r => r.box), it = c.seq.filter(r => r.item), mk = (B, I) => { const o = {t: c.t, cap, bx: [], it: [], warn: [], bad: c.bad || 0, hd: c.hd, sec: c.sec}; for (const r of B) if (!o.bx.some(x => x.id == r.box.id)) o.bx.push(r.box); for (const r of I) if (o.it.some(x => x.key == r.item.key)) o.warn.push(`Код ${r.item.s} отсканирован дважды, засчитан один раз`); else o.it.push(r.item); out.push(o); return o; };
       if (it.length && new Set(bx.map(r => r.box.id)).size > 1) {
         // Несколько коробов в одной отправке: сыры идут за своим коробом, а если отправка начата с сыров, то перед ним
         const after = !!c.seq[0].item, P = []; let q = {B: [], I: []};
@@ -46,7 +51,7 @@ const TextIn = (() => {
     // Сверка подписей с кодами
     const pals = out.filter(o => o.pal).map(o => o.pal);
     for (const o of out) {
-      const k = o.cap, b = o.bx[0]; if (o.bad) o.warn.push(`Не распознано кодов: ${o.bad}`); if (!b) { o.warn.push('В отправке нет кода короба'); continue; }
+      const k = o.cap, b = o.bx[0]; if (o.bad) o.warn.push(`Не распознано кодов: ${o.bad}`); if (!b) { if (!o.hd) o.warn.push('В отправке нет кода короба'); continue; }
       if (k && k.batch && k.batch != b.batch) o.warn.push(`В подписи партия ${k.batch}, а в коде ${b.batch}`);
       if (o.pal) { const n = o.pal.hi - o.pal.lo + 1; if (k && k.n && k.n != n) o.warn.push(`В подписи коробов ${k.n}, а по номерам ${n}`); }
       else if (o.it.length) {

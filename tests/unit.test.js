@@ -41,6 +41,13 @@ test('номер партии в подписи не число коробов',
   const c = TextIn.caption('П365 Короб первого паллета'); eq.deepEqual([c.batch, c.n, c.box, c.pal], ['365', 0, true, 1]);
   eq.equal(TextIn.caption('П365 четвертый паллет (11коробов)').n, 11);
 });
+test('коды группами с заголовками: группы и разделы как в сообщении', () => {
+  const [a, b, c] = [D.serials(1), D.serials(2), D.serials(3)], R = read(`Сбросы сомика:\nСо входа в сомик:\n${a.slice(0, 3).map(s => D.cheese(s)).join('\n')}\n\nНе уложило в коробку:\n${b.slice(0, 2).map(s => D.cheese(s)).join('\n')}\n${D.cheese(b[0])}\n\nПотом опять сомик разгружали:\nЛежало в коробке:\n${c.slice(0, 4).map(s => D.cheese(s)).join('\n')}\n`);
+  eq.deepEqual(R.blocks.map(o => [o.sec, o.hd, o.it.length]), [['Сбросы сомика', 'Со входа в сомик', 3], ['Сбросы сомика', 'Не уложило в коробку', 2], ['Потом опять сомик разгружали', 'Лежало в коробке', 4]]);
+  eq.deepEqual(R.blocks.map(o => o.warn.length), [0, 1, 0], 'повтор виден, а «нет кода короба» для групп не пишется');
+  // Подпись после кодов, даже с двоеточием, остаётся подписью
+  const P = read(D.msg([D.box(12), ...a.map(s => D.cheese(s))], 'П101 короб:')); eq.equal(P.blocks[0].hd, ''); eq.equal(P.blocks[0].cap.batch, '101');
+});
 test('нераспознанная строка названа по номеру', () => {
   const r = read(`${D.line(D.box(1))}\n${D.line(D.cheese('Abc12XyZ').slice(0, 20))}`); eq.equal(r.bad[0].n, 2);
 });
