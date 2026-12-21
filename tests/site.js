@@ -52,7 +52,10 @@ const srv = http.createServer((q, r) => { const p = path.join(root, q.url.split(
   await p.click('#ls button[data-src="demo3.log"]'); await p.waitForFunction(() => /сверка теперь по логу demo3\.log/.test(document.getElementById('msg').textContent));
   eq.match(await p.innerText('#ls'), /Сверка идёт по «demo3\.log»/); await has(/^12 101 8 из 8 Такого короба нет в логе По логу место 13: 8/, 'после выбора другого лога сыры по логу в коробе 13');
   await p.click('#ls button[data-src="demo2.log"]'); await has(/^12 101 8 из 8 Сходится/, 'вернулись к первому логу');
-  const [d] = await Promise.all([p.waitForEvent('download'), p.click('#copy')]); const f = await d.path(); eq.equal(fs.readFileSync(f).subarray(0, 2).toString(), 'PK', 'отчёт Excel');
+  // Группы с заголовками попадают в отчёт отдельным листом
+  await p.fill('#tx', `Сбросы сомика:\nНе уложило в коробку:\n${D.cheese(D.serials(7)[0])}\nЛежало в коробке:\n${D.cheese(A[1])}\n`); await p.click('#tb1'); await p.waitForTimeout(100);
+  const [d] = await Promise.all([p.waitForEvent('download'), p.click('#copy')]); const f = await d.path(), X = fs.readFileSync(f); eq.equal(X.subarray(0, 2).toString(), 'PK', 'отчёт Excel');
+  const xs = X.toString(); eq.match(xs, /<sheet name="Где по логу"/); eq.match(xs, /Нет в логе.*Сбросы сомика.*Не уложило в коробку.*Есть в логе.*Лежало в коробке.*годный короб партии 101, место 12/s);
   await p.reload(); await has(/^12 101/, 'результаты после обновления страницы');
   eq.deepEqual(errs, [], 'ошибки на странице'); eq.deepEqual(out, [], 'обращения наружу');
   eq.equal(await p.evaluate(() => fetch('https://example.com/').then(() => 'прошло', () => 'запрещено')), 'запрещено');
